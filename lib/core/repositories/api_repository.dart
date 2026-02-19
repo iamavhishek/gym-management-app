@@ -25,7 +25,7 @@ class ApiRepository {
 
     try {
       final response = await http.get(uri, headers: headers);
-      return _handleResponse(response);
+      return _handleResponse(response, endpoint);
     } catch (e, stack) {
       GymLogger.error('GET Request failed: $uri', error: e, stackTrace: stack);
       throw Exception('Network error: $e');
@@ -42,7 +42,7 @@ class ApiRepository {
         headers: headers,
         body: jsonEncode(body),
       );
-      return _handleResponse(response);
+      return _handleResponse(response, endpoint);
     } catch (e, stack) {
       GymLogger.error('POST Request failed: $uri', error: e, stackTrace: stack);
       throw Exception('Network error: $e');
@@ -59,7 +59,7 @@ class ApiRepository {
         headers: headers,
         body: jsonEncode(body),
       );
-      return _handleResponse(response);
+      return _handleResponse(response, endpoint);
     } catch (e, stack) {
       GymLogger.error('PUT Request failed: $uri', error: e, stackTrace: stack);
       throw Exception('Network error: $e');
@@ -72,7 +72,7 @@ class ApiRepository {
 
     try {
       final response = await http.delete(uri, headers: headers);
-      return _handleResponse(response);
+      return _handleResponse(response, endpoint);
     } catch (e, stack) {
       GymLogger.error(
         'DELETE Request failed: $uri',
@@ -83,11 +83,17 @@ class ApiRepository {
     }
   }
 
-  dynamic _handleResponse(http.Response response) {
+  dynamic _handleResponse(http.Response response, String endpoint) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return {};
       return jsonDecode(response.body);
     } else {
+      if (response.statusCode == 502) {
+        GymLogger.error('Bad Gateway (502) at $endpoint');
+        throw Exception(
+          'Service unavailable. The server is likely being updated or is temporarily down.',
+        );
+      }
       Map<String, dynamic> body;
       try {
         body = jsonDecode(response.body) as Map<String, dynamic>;
@@ -96,9 +102,13 @@ class ApiRepository {
           'Server error: ${response.statusCode}',
           error: response.body,
         );
-        throw Exception('Server error: ${response.statusCode}');
+        throw Exception(
+          'Server error: ${response.statusCode}. Please try again later.',
+        );
       }
-      final message = body['message'] ?? 'Unknown error occurred';
+      final message =
+          body['message'] ??
+          'Unknown error occurred (Status: ${response.statusCode})';
       GymLogger.error('API Error (${response.statusCode}): $message');
       throw Exception(message);
     }

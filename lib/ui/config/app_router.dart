@@ -8,6 +8,8 @@ import 'package:gym_management_app/core/blocs/auth/auth_state.dart';
 import 'package:gym_management_app/core/config/flavor.dart';
 import 'package:gym_management_app/core/config/routes.dart';
 import 'package:gym_management_app/core/models/workout_model.dart';
+import 'package:gym_management_app/core/utils/logger.dart';
+import 'package:gym_management_app/core/models/user_role.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
 import 'package:gym_management_app/ui/screens/admin/add_member_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/add_trainer_screen.dart';
@@ -22,6 +24,7 @@ import 'package:gym_management_app/ui/screens/admin/trainer_detail_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/trainers_screen.dart';
 // Screens
 import 'package:gym_management_app/ui/screens/auth/login_screen.dart';
+import 'package:gym_management_app/ui/screens/auth/otp_screen.dart';
 import 'package:gym_management_app/ui/screens/auth/register_screen.dart';
 import 'package:gym_management_app/ui/screens/common/members_screen.dart';
 import 'package:gym_management_app/ui/screens/common/notifications_screen.dart';
@@ -46,65 +49,111 @@ class AppRouter {
       refreshListenable: _AuthRefreshListenable(authBloc),
       redirect: (context, state) {
         final authState = authBloc.state;
+        final path = state.matchedLocation;
+        GymLogger.info(
+          'Router Redirect Check: path="$path", state=${authState.runtimeType}, flavor=${flavor.name}',
+        );
+
         final bool isAuthRoute =
-            state.matchedLocation == AppRoutes.login ||
-            state.matchedLocation == AppRoutes.register ||
-            state.matchedLocation == AppRoutes.splash;
+            path == AppRoutes.login ||
+            path == AppRoutes.register ||
+            path == AppRoutes.otp;
+
+        final bool isSplash = path == AppRoutes.splash || path == '/';
 
         if (authState is AuthAuthenticated) {
           final user = authState.user;
-          // 1. Flavor Enforcement: Block users who don't belong in this specific app build
+          final userRole = UserRole.fromName(user.role);
+          final role = userRole.name;
+
+          final isAdmin =
+              userRole == UserRole.admin ||
+              userRole == UserRole.manager ||
+              userRole == UserRole.receptionist;
+          final isTrainer = userRole == UserRole.trainer;
+          final isMember = userRole == UserRole.member;
+
+          GymLogger.info(
+            'User Authed INFO: role="$role", enum=${userRole.name}, isAdmin=$isAdmin, isTrainer=$isTrainer, isMember=$isMember',
+          );
+
+          // 1. Flavor Enforcement
           if (flavor != AppFlavor.all) {
-            final bool isAllowed =
-                (flavor == AppFlavor.admin && user.role == 'admin') ||
-                (flavor == AppFlavor.trainer && user.role == 'trainer') ||
-                (flavor == AppFlavor.member && user.role == 'member');
+            bool isAllowed = false;
+            if (flavor == AppFlavor.admin && isAdmin) isAllowed = true;
+            if (flavor == AppFlavor.trainer && isTrainer) isAllowed = true;
+            if (flavor == AppFlavor.member && isMember) isAllowed = true;
 
             if (!isAllowed) {
+              GymLogger.warning(
+                'FLAVOR MISMATCH: App is ${flavor.name} but user is $role. Logging out.',
+              );
               authBloc.add(const AuthEvent.logout());
               return AppRoutes.login;
             }
           }
 
-          // 2. Already Authenticated: Redirect to dashboard if on login/splash
-          if (isAuthRoute) {
-            if (user.role == 'admin') return AppRoutes.adminDashboard;
-            if (user.role == 'trainer') return AppRoutes.trainerDashboard;
-            return AppRoutes.memberDashboard;
+          // 2. Already Authenticated: Redirect to dashboard if on login/splash/otp/register
+          if (isAuthRoute || isSplash) {
+            final target = isAdmin
+                ? AppRoutes.adminDashboard
+                : (isTrainer
+                      ? AppRoutes.trainerDashboard
+                      : AppRoutes.memberDashboard);
+            GymLogger.info(
+              'REDIRECTING authed user from $path to dashboard: $target',
+            );
+            return target;
           }
 
           // 3. Route Access Logic (RBAC)
-          final path = state.matchedLocation;
-
           // Admin only routes
-          if (path.startsWith('/admin') && user.role != 'admin') {
-            return user.role == 'trainer'
+          if (path.startsWith('/admin') && !isAdmin) {
+            final target = isTrainer
                 ? AppRoutes.trainerDashboard
                 : AppRoutes.memberDashboard;
+            GymLogger.warning(
+              'RBAC DENIED: Admin path $path with role $role. Redirecting to $target',
+            );
+            return target;
           }
 
           // Trainer only routes
-          if (path.startsWith('/trainer') &&
-              user.role != 'trainer' &&
-              user.role != 'admin') {
-            return user.role == 'admin'
+          if (path.startsWith('/trainer') && !isTrainer && !isAdmin) {
+            final target = isAdmin
                 ? AppRoutes.adminDashboard
                 : AppRoutes.memberDashboard;
+            GymLogger.warning(
+              'RBAC DENIED: Trainer path $path with role $role. Redirecting to $target',
+            );
+            return target;
           }
 
           // Member only routes
-          if (path.startsWith('/member') &&
-              user.role != 'member' &&
-              user.role != 'admin') {
-            return user.role == 'admin'
+          if (path.startsWith('/member') && !isMember && !isAdmin) {
+            final target = isAdmin
                 ? AppRoutes.adminDashboard
                 : AppRoutes.trainerDashboard;
+            GymLogger.warning(
+              'RBAC DENIED: Member path $path with role $role. Redirecting to $target',
+            );
+            return target;
           }
 
+          GymLogger.info('ACCESS GRANTED to $path');
           return null; // Allow access
         } else if (authState is AuthUnauthenticated) {
-          return isAuthRoute ? null : AppRoutes.login;
+          // If unauthenticated and on any route that isn't an auth route, go to login
+          if (!isAuthRoute) {
+            GymLogger.info('UNAUTHED ACCESS: Redirecting from $path to login.');
+            return AppRoutes.login;
+          }
+          return null;
         } else {
+          // Initial or Loading states: stay on current screen (usually Splash)
+          GymLogger.info(
+            'No redirect action for state ${authState.runtimeType}',
+          );
           return null;
         }
       },
@@ -117,6 +166,13 @@ class AppRouter {
         GoRoute(
           path: AppRoutes.login,
           builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.otp,
+          builder: (context, state) {
+            final email = state.extra as String? ?? '';
+            return OtpScreen(email: email);
+          },
         ),
         GoRoute(
           path: AppRoutes.register,
@@ -456,6 +512,9 @@ class AppRouter {
 class _AuthRefreshListenable extends ChangeNotifier {
   _AuthRefreshListenable(AuthBloc authBloc) {
     _subscription = authBloc.stream.listen((state) {
+      GymLogger.info(
+        'AuthRefreshListenable: Auth state changed to ${state.runtimeType}, notifying router',
+      );
       notifyListeners();
     });
   }

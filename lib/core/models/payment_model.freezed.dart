@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PaymentModel {
 
- String get id; String get membershipId; String? get memberId; String get amount; String get paymentMethod;// 'cash', 'bank_transfer', 'card', 'upi', 'wallet'
+ String get id; String get membershipId; String? get memberId; String get amount; String get paymentMethod;// 'cash', 'bank_transfer', 'card', 'qr'
  String get status;// 'completed', 'pending', 'failed', 'refunded'
  DateTime? get paymentDate; String? get transactionId; String? get invoiceNumber; String? get notes; String? get dueDate; String? get promoCode; String? get discountAmount;
 /// Create a copy of PaymentModel
@@ -231,7 +231,7 @@ class _PaymentModel implements PaymentModel {
 @override final  String? memberId;
 @override final  String amount;
 @override final  String paymentMethod;
-// 'cash', 'bank_transfer', 'card', 'upi', 'wallet'
+// 'cash', 'bank_transfer', 'card', 'qr'
 @override final  String status;
 // 'completed', 'pending', 'failed', 'refunded'
 @override final  DateTime? paymentDate;

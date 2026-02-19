@@ -16,7 +16,7 @@ enum AppEnvironment {
       case AppEnvironment.dev:
         return 'http://localhost:3000/api';
       case AppEnvironment.staging:
-        return 'https://gym-api.asraf-ansari.com.np/api';
+        return 'https://gym-api.asraf-ansari.com.np';
       case AppEnvironment.prod:
         return 'http://localhost:3000/api';
     }
