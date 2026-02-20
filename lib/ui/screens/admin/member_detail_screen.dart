@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:gym_management_app/core/blocs/auth/auth_bloc.dart';
-import 'package:gym_management_app/core/blocs/auth/auth_state.dart';
 import 'package:gym_management_app/core/blocs/member/member_bloc.dart';
 import 'package:gym_management_app/core/blocs/member/member_event.dart';
 import 'package:gym_management_app/core/blocs/member/member_state.dart';
@@ -24,9 +22,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<MemberBloc>().add(
-      MemberEvent.fetchMemberDetails(widget.memberId),
-    );
+    context.read<MemberBloc>().add(FetchMemberDetails(widget.memberId));
   }
 
   @override
@@ -38,13 +34,6 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
           style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.fitness_center),
-            tooltip: 'View Workout Plan',
-            onPressed: () => context.push(
-              '${AppRoutes.adminMembers}/${widget.memberId}/workouts',
-            ),
-          ),
           IconButton(
             icon: const Icon(Icons.edit_note_rounded),
             onPressed: () => context.push(
@@ -197,55 +186,6 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             ),
           ),
           const SizedBox(height: 40),
-
-          BlocBuilder<AuthBloc, AuthState>(
-            builder: (context, state) {
-              String? userRole;
-              if (state is AuthAuthenticated) {
-                userRole = state.user.role;
-              }
-              final isTrainer = userRole == 'trainer';
-              if (!isTrainer) return const SizedBox.shrink();
-              return Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: AppTheme.primaryGradiant,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.primaryBlue.withOpacity(0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    context.push(
-                      '${AppRoutes.trainerWorkoutsAdd}/${member.id}',
-                    );
-                  },
-                  icon: const Icon(Icons.add_task, color: Colors.white),
-                  label: Text(
-                    'Assign Workout Plan',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    shadowColor: Colors.transparent,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 20),
         ],
       ),
     );

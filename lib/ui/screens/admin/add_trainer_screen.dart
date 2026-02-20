@@ -28,9 +28,7 @@ class _AddTrainerScreenState extends State<AddTrainerScreen> {
   void initState() {
     super.initState();
     if (widget.trainerId != null) {
-      context.read<TrainerBloc>().add(
-        TrainerEvent.fetchTrainerDetails(widget.trainerId!),
-      );
+      context.read<TrainerBloc>().add(FetchTrainerDetails(widget.trainerId!));
     }
   }
 
@@ -123,6 +121,7 @@ class _AddTrainerScreenState extends State<AddTrainerScreen> {
                     prefixIcon: Icon(Icons.email),
                   ),
                   keyboardType: TextInputType.emailAddress,
+                  enabled: widget.trainerId == null,
                   validator: (v) {
                     if (v!.isEmpty) return 'Required';
                     if (!v.contains('@')) return 'Invalid email';
@@ -223,7 +222,6 @@ class _AddTrainerScreenState extends State<AddTrainerScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     if (widget.trainerId != null) {
-      // Update
       final updateData = {
         'firstName': _firstNameController.text.trim(),
         'lastName': _lastNameController.text.trim(),
@@ -240,13 +238,12 @@ class _AddTrainerScreenState extends State<AddTrainerScreen> {
       };
 
       context.read<TrainerBloc>().add(
-        TrainerEvent.updateTrainer(widget.trainerId!, updateData),
+        UpdateTrainer(id: widget.trainerId!, data: updateData),
       );
     } else {
-      // Create
       final data = {
         'email': _emailController.text.trim(),
-        'password': _passwordController.text, // Required for create
+        'password': _passwordController.text,
         'firstName': _firstNameController.text.trim(),
         'lastName': _lastNameController.text.trim(),
         'phone': _phoneController.text.trim().isNotEmpty
@@ -261,7 +258,7 @@ class _AddTrainerScreenState extends State<AddTrainerScreen> {
             : null,
       };
 
-      context.read<TrainerBloc>().add(TrainerEvent.createTrainer(data));
+      context.read<TrainerBloc>().add(CreateTrainer(data));
     }
   }
 }

@@ -5,12 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_bloc.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_event.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_state.dart';
-import 'package:gym_management_app/core/config/flavor.dart';
 import 'package:gym_management_app/core/config/routes.dart';
-import 'package:gym_management_app/core/models/workout_model.dart';
 import 'package:gym_management_app/core/utils/logger.dart';
 import 'package:gym_management_app/core/models/user_role.dart';
-import 'package:gym_management_app/ui/config/theme.dart';
 import 'package:gym_management_app/ui/screens/admin/add_member_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/add_trainer_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/dashboard_screen.dart';
@@ -22,26 +19,15 @@ import 'package:gym_management_app/ui/screens/admin/record_payment_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/reports_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/trainer_detail_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/trainers_screen.dart';
-// Screens
 import 'package:gym_management_app/ui/screens/auth/login_screen.dart';
 import 'package:gym_management_app/ui/screens/auth/otp_screen.dart';
-import 'package:gym_management_app/ui/screens/auth/register_screen.dart';
 import 'package:gym_management_app/ui/screens/common/members_screen.dart';
-import 'package:gym_management_app/ui/screens/common/notifications_screen.dart';
-import 'package:gym_management_app/ui/screens/common/qr_scanner_screen.dart';
 import 'package:gym_management_app/ui/screens/common/splash_screen.dart';
-import 'package:gym_management_app/ui/screens/common/workout_plan_screen.dart';
-import 'package:gym_management_app/ui/screens/member/attendance_screen.dart';
-import 'package:gym_management_app/ui/screens/member/member_dashboard.dart';
-import 'package:gym_management_app/ui/screens/member/profile_screen.dart';
-import 'package:gym_management_app/ui/screens/trainer/create_workout_screen.dart';
-import 'package:gym_management_app/ui/screens/trainer/trainer_dashboard.dart';
 import 'package:gym_management_app/ui/widgets/scaffold_with_navbar.dart';
 
 class AppRouter {
   static GoRouter createRouter(
     AuthBloc authBloc, {
-    AppFlavor flavor = AppFlavor.member,
     String initialLocation = AppRoutes.splash,
   }) {
     return GoRouter(
@@ -51,13 +37,11 @@ class AppRouter {
         final authState = authBloc.state;
         final path = state.matchedLocation;
         GymLogger.info(
-          'Router Redirect Check: path="$path", state=${authState.runtimeType}, flavor=${flavor.name}',
+          'Router Redirect Check: path="$path", state=${authState.runtimeType}',
         );
 
         final bool isAuthRoute =
-            path == AppRoutes.login ||
-            path == AppRoutes.register ||
-            path == AppRoutes.otp;
+            path == AppRoutes.login || path == AppRoutes.otp;
 
         final bool isSplash = path == AppRoutes.splash || path == '/';
 
@@ -66,99 +50,46 @@ class AppRouter {
           final userRole = UserRole.fromName(user.role);
           final role = userRole.name;
 
-          final isAdmin =
-              userRole == UserRole.admin ||
-              userRole == UserRole.manager ||
-              userRole == UserRole.receptionist;
-          final isTrainer = userRole == UserRole.trainer;
-          final isMember = userRole == UserRole.member;
+          final isAuthorized =
+              userRole == UserRole.admin || userRole == UserRole.manager;
 
           GymLogger.info(
-            'User Authed INFO: role="$role", enum=${userRole.name}, isAdmin=$isAdmin, isTrainer=$isTrainer, isMember=$isMember',
+            'User Authed INFO: role="$role", enum=${userRole.name}, isAuthorized=$isAuthorized',
           );
 
-          // 1. Flavor Enforcement
-          if (flavor != AppFlavor.all) {
-            bool isAllowed = false;
-            if (flavor == AppFlavor.admin && isAdmin) isAllowed = true;
-            if (flavor == AppFlavor.trainer && isTrainer) isAllowed = true;
-            if (flavor == AppFlavor.member && isMember) isAllowed = true;
-
-            if (!isAllowed) {
-              GymLogger.warning(
-                'FLAVOR MISMATCH: App is ${flavor.name} but user is $role. Logging out.',
-              );
-              authBloc.add(const AuthEvent.logout());
-              return AppRoutes.login;
-            }
+          if (!isAuthorized) {
+            GymLogger.warning(
+              'UNAUTHORIZED ROLE: $role attempting to access Admin App. Logging out.',
+            );
+            authBloc.add(const AuthEvent.logout());
+            return AppRoutes.login;
           }
 
-          // 2. Already Authenticated: Redirect to dashboard if on login/splash/otp/register
           if (isAuthRoute || isSplash) {
-            final target = isAdmin
-                ? AppRoutes.adminDashboard
-                : (isTrainer
-                      ? AppRoutes.trainerDashboard
-                      : AppRoutes.memberDashboard);
             GymLogger.info(
-              'REDIRECTING authed user from $path to dashboard: $target',
+              'REDIRECTING authed user from $path to dashboard: ${AppRoutes.adminDashboard}',
             );
-            return target;
+            return AppRoutes.adminDashboard;
           }
 
-          // 3. Route Access Logic (RBAC)
-          // Admin only routes
-          if (path.startsWith('/admin') && !isAdmin) {
-            final target = isTrainer
-                ? AppRoutes.trainerDashboard
-                : AppRoutes.memberDashboard;
+          if (!path.startsWith('/admin') && !isAuthRoute && !isSplash) {
             GymLogger.warning(
-              'RBAC DENIED: Admin path $path with role $role. Redirecting to $target',
+              'RBAC DENIED: Path $path is not an admin path. Redirecting to ${AppRoutes.adminDashboard}',
             );
-            return target;
-          }
-
-          // Trainer only routes
-          if (path.startsWith('/trainer') && !isTrainer && !isAdmin) {
-            final target = isAdmin
-                ? AppRoutes.adminDashboard
-                : AppRoutes.memberDashboard;
-            GymLogger.warning(
-              'RBAC DENIED: Trainer path $path with role $role. Redirecting to $target',
-            );
-            return target;
-          }
-
-          // Member only routes
-          if (path.startsWith('/member') && !isMember && !isAdmin) {
-            final target = isAdmin
-                ? AppRoutes.adminDashboard
-                : AppRoutes.trainerDashboard;
-            GymLogger.warning(
-              'RBAC DENIED: Member path $path with role $role. Redirecting to $target',
-            );
-            return target;
+            return AppRoutes.adminDashboard;
           }
 
           GymLogger.info('ACCESS GRANTED to $path');
-          return null; // Allow access
+          return null;
         } else if (authState is AuthUnauthenticated) {
-          // If unauthenticated and on any route that isn't an auth route, go to login
           if (!isAuthRoute) {
             GymLogger.info('UNAUTHED ACCESS: Redirecting from $path to login.');
             return AppRoutes.login;
           }
-          return null;
-        } else {
-          // Initial or Loading states: stay on current screen (usually Splash)
-          GymLogger.info(
-            'No redirect action for state ${authState.runtimeType}',
-          );
-          return null;
         }
+        return null;
       },
       routes: [
-        // Auth & Splash
         GoRoute(
           path: AppRoutes.splash,
           builder: (context, state) => const SplashScreen(),
@@ -173,10 +104,6 @@ class AppRouter {
             final email = state.extra as String? ?? '';
             return OtpScreen(email: email);
           },
-        ),
-        GoRoute(
-          path: AppRoutes.register,
-          builder: (context, state) => const RegisterScreen(),
         ),
 
         // Admin Shell
@@ -243,12 +170,6 @@ class AppRouter {
                           path: 'membership-edit',
                           builder: (context, state) => EditMembershipScreen(
                             memberId: state.pathParameters['id']!,
-                          ),
-                        ),
-                        GoRoute(
-                          path: 'workouts',
-                          builder: (context, state) => WorkoutPlanScreen(
-                            memberId: state.pathParameters['id'],
                           ),
                         ),
                       ],
@@ -320,189 +241,10 @@ class AppRouter {
           ],
         ),
 
-        // Member Shell
-        StatefulShellRoute.indexedStack(
-          builder: (context, state, navigationShell) {
-            return ScaffoldWithNavBar(
-              navigationShell: navigationShell,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(
-                    Icons.home_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                  label: 'Home',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.fitness_center_outlined),
-                  selectedIcon: Icon(
-                    Icons.fitness_center_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                  label: 'Workouts',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.calendar_today_outlined),
-                  selectedIcon: Icon(
-                    Icons.calendar_today_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                  label: 'Attendance',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(
-                    Icons.person_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                  label: 'Profile',
-                ),
-              ],
-            );
-          },
-          branches: [
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.memberDashboard,
-                  builder: (context, state) => const MemberDashboard(),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.memberWorkouts,
-                  builder: (context, state) => const WorkoutPlanScreen(),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.memberAttendance,
-                  builder: (context, state) => const AttendanceScreen(),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.memberProfile,
-                  builder: (context, state) => const ProfileScreen(),
-                ),
-              ],
-            ),
-          ],
-        ),
-
-        // Trainer Shell
-        StatefulShellRoute.indexedStack(
-          builder: (context, state, navigationShell) {
-            return ScaffoldWithNavBar(
-              navigationShell: navigationShell,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(
-                    Icons.dashboard_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                  label: 'Dashboard',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.people_alt_outlined),
-                  selectedIcon: Icon(
-                    Icons.people_alt_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                  label: 'Clients',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.fitness_center_outlined),
-                  selectedIcon: Icon(
-                    Icons.fitness_center_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                  label: 'Workouts',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.notifications_outlined),
-                  selectedIcon: Icon(
-                    Icons.notifications_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                  label: 'Alerts',
-                ),
-              ],
-            );
-          },
-          branches: [
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.trainerDashboard,
-                  builder: (context, state) => const TrainerDashboard(),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.trainerClients,
-                  builder: (context, state) => const MembersScreen(),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.trainerWorkouts,
-                  builder: (context, state) =>
-                      const WorkoutPlanScreen(isTemplateMode: true),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.notifications,
-                  builder: (context, state) => const NotificationsScreen(),
-                ),
-              ],
-            ),
-          ],
-        ),
-
         // Independent routes
         GoRoute(
           path: AppRoutes.adminPlans,
           builder: (context, state) => const PlansScreen(),
-        ),
-        GoRoute(
-          path: AppRoutes.trainerWorkoutsAdd,
-          builder: (context, state) {
-            final args = state.extra as Map<String, dynamic>?;
-            return CreateWorkoutScreen(
-              isTemplate: (args?['isTemplate'] as bool?) ?? false,
-              plan: args?['plan'] as WorkoutPlanModel?,
-            );
-          },
-          routes: [
-            GoRoute(
-              path: ':memberId',
-              builder: (context, state) => CreateWorkoutScreen(
-                memberId: state.pathParameters['memberId']!,
-              ),
-            ),
-          ],
-        ),
-
-        // Common
-        GoRoute(
-          path: AppRoutes.qrScanner,
-          builder: (context, state) => const QrScannerScreen(),
         ),
       ],
     );

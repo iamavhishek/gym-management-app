@@ -10,7 +10,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc(this._authService) : super(const AuthState.initial()) {
     on<AuthEvent>((event, emit) async {
       GymLogger.info('AuthBloc Event: ${event.runtimeType}');
-      await event.when(
+      await event.maybeWhen(
         started: () async {
           emit(const AuthState.loading());
           try {
@@ -52,27 +52,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             emit(AuthState.unauthenticated(e.toString()));
           }
         },
-        register: (email, password, firstName, lastName) async {
-          emit(const AuthState.loading());
-          try {
-            await _authService.register(
-              email,
-              password,
-              firstName,
-              lastName,
-              'member',
-            );
-            emit(const AuthState.success('Account created! Please login.'));
-          } catch (e) {
-            GymLogger.error('Registration failed', error: e);
-            emit(AuthState.unauthenticated(e.toString()));
-          }
-        },
         logout: () async {
           GymLogger.info('Logging out');
           await _authService.logout();
           emit(const AuthState.unauthenticated());
         },
+        orElse: () {},
       );
     });
   }

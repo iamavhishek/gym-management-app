@@ -65,17 +65,15 @@ class _OtpScreenState extends State<OtpScreen> {
           );
 
           final userRole = UserRole.fromName(state.user.role);
-          String route = AppRoutes.memberDashboard;
 
-          if (userRole == UserRole.admin ||
-              userRole == UserRole.manager ||
-              userRole == UserRole.receptionist) {
-            route = AppRoutes.adminDashboard;
-          } else if (userRole == UserRole.trainer) {
-            route = AppRoutes.trainerDashboard;
+          if (userRole == UserRole.admin || userRole == UserRole.manager) {
+            context.go(AppRoutes.adminDashboard);
+          } else {
+            GymLogger.warning(
+              'OtpScreen: authenticated user with unauthorized role ${userRole.name}. Logging out.',
+            );
+            context.read<AuthBloc>().add(const AuthEvent.logout());
           }
-
-          context.go(route);
         } else if (state is AuthUnauthenticated && state.error != null) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(

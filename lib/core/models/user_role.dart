@@ -1,9 +1,6 @@
 enum UserRole {
   admin(2, 'admin'),
   manager(3, 'manager'),
-  trainer(4, 'trainer'),
-  member(5, 'member'),
-  receptionist(6, 'receptionist'), // Added just in case
   unknown(0, 'unknown')
   ;
 
@@ -16,8 +13,7 @@ enum UserRole {
     final searchId = int.tryParse(id.toString()) ?? 0;
     return UserRole.values.firstWhere(
       (role) => role.id == searchId,
-      orElse: () =>
-          UserRole.member, // Default to member as requested (5 is member)
+      orElse: () => UserRole.unknown,
     );
   }
 
@@ -25,7 +21,7 @@ enum UserRole {
     final normalized = name?.toLowerCase().trim();
     return UserRole.values.firstWhere(
       (role) => role.name == normalized,
-      orElse: () => UserRole.member,
+      orElse: () => UserRole.unknown,
     );
   }
 }

@@ -25,9 +25,7 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
   void initState() {
     super.initState();
     if (widget.memberId != null) {
-      context.read<MemberBloc>().add(
-        MemberEvent.fetchMemberDetails(widget.memberId!),
-      );
+      context.read<MemberBloc>().add(FetchMemberDetails(widget.memberId!));
     }
   }
 
@@ -47,32 +45,28 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
       appBar: AppBar(
         title: Text(widget.memberId != null ? 'Edit Member' : 'Add Member'),
       ),
-      body: MultiBlocListener(
-        listeners: [
-          BlocListener<MemberBloc, MemberState>(
-            listener: (context, state) {
-              if (state is MemberDetailLoaded) {
-                final member = state.member;
-                _firstNameController.text = member.user?.firstName ?? '';
-                _lastNameController.text = member.user?.lastName ?? '';
-                _emailController.text = member.user?.email ?? '';
-                _phoneController.text = member.user?.phone ?? '';
-              } else if (state is MemberUpdateSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.message)),
-                );
-                Navigator.pop(context);
-              } else if (state is MemberError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Error: ${state.message}'),
-                    backgroundColor: const Color(0xFFEF4444),
-                  ),
-                );
-              }
-            },
-          ),
-        ],
+      body: BlocListener<MemberBloc, MemberState>(
+        listener: (context, state) {
+          if (state is MemberDetailLoaded) {
+            final member = state.member;
+            _firstNameController.text = member.user?.firstName ?? '';
+            _lastNameController.text = member.user?.lastName ?? '';
+            _emailController.text = member.user?.email ?? '';
+            _phoneController.text = member.user?.phone ?? '';
+          } else if (state is MemberSuccess) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.message)),
+            );
+            Navigator.pop(context);
+          } else if (state is MemberError) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Error: ${state.message}'),
+                backgroundColor: const Color(0xFFEF4444),
+              ),
+            );
+          }
+        },
         child: _buildForm(),
       ),
     );
@@ -124,6 +118,7 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
                 prefixIcon: Icon(Icons.email),
               ),
               keyboardType: TextInputType.emailAddress,
+              enabled: widget.memberId == null,
               validator: (v) {
                 if (v!.isEmpty) return 'Required';
                 if (!v.contains('@')) return 'Invalid email';
@@ -189,14 +184,13 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     if (widget.memberId != null) {
-      // For update, password is optional (handled by backend or UI logic)
       final updateData = {
         'firstName': _firstNameController.text.trim(),
         'lastName': _lastNameController.text.trim(),
         'phone': _phoneController.text.trim(),
       };
       context.read<MemberBloc>().add(
-        MemberEvent.updateMember(widget.memberId!, updateData),
+        UpdateMember(id: widget.memberId!, data: updateData),
       );
     } else {
       final data = {
@@ -207,7 +201,7 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
         'phone': _phoneController.text.trim(),
       };
 
-      context.read<MemberBloc>().add(MemberEvent.createMember(data));
+      context.read<MemberBloc>().add(CreateMember(data));
     }
   }
 }

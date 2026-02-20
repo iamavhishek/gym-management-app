@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_bloc.dart';
 import 'package:gym_management_app/core/config/environment.dart';
-import 'package:gym_management_app/core/config/flavor.dart';
 import 'package:gym_management_app/core/utils/logger.dart';
 import 'package:gym_management_app/ui/config/app_router.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
@@ -41,10 +40,6 @@ class GymUnifiedApp extends StatefulWidget {
 }
 
 class _GymUnifiedAppState extends State<GymUnifiedApp> {
-  final AppFlavor _flavor = AppFlavor.fromString(
-    const String.fromEnvironment('APP_FLAVOR'),
-  );
-
   final AppEnvironment _environment = AppEnvironment.fromString(
     const String.fromEnvironment('APP_ENV'),
   );
@@ -53,34 +48,18 @@ class _GymUnifiedAppState extends State<GymUnifiedApp> {
   Widget build(BuildContext context) {
     return GymAppWrapper(
       environment: _environment,
-      child: AppRouterContainer(
-        flavor: _flavor,
-        title: _getAppTitle(),
+      child: const AppRouterContainer(
+        title: 'Gym Management System',
       ),
     );
-  }
-
-  String _getAppTitle() {
-    switch (_flavor) {
-      case AppFlavor.admin:
-        return 'Gym Admin';
-      case AppFlavor.trainer:
-        return 'Gym Trainer';
-      case AppFlavor.member:
-        return 'Gym Member';
-      default:
-        return 'Gym Management System';
-    }
   }
 }
 
 class AppRouterContainer extends StatefulWidget {
-  final AppFlavor flavor;
   final String title;
 
   const AppRouterContainer({
     super.key,
-    required this.flavor,
     required this.title,
   });
 
@@ -96,7 +75,6 @@ class _AppRouterContainerState extends State<AppRouterContainer> {
     super.initState();
     _router = AppRouter.createRouter(
       context.read<AuthBloc>(),
-      flavor: widget.flavor,
     );
   }
 

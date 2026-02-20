@@ -22,9 +22,7 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<TrainerBloc>().add(
-      TrainerEvent.fetchTrainerDetails(widget.trainerId),
-    );
+    context.read<TrainerBloc>().add(FetchTrainerDetails(widget.trainerId));
   }
 
   @override

@@ -24,7 +24,7 @@ class _MembersScreenState extends State<MembersScreen> {
   void initState() {
     super.initState();
     final state = context.read<MemberBloc>().state;
-    if (state is! MemberMembersLoaded) {
+    if (state is! MemberLoaded) {
       _loadMembers();
     }
   }
@@ -33,12 +33,12 @@ class _MembersScreenState extends State<MembersScreen> {
     final authState = context.read<AuthBloc>().state;
     if (authState is AuthAuthenticated) {
       if (authState.user.role == 'trainer') {
-        context.read<MemberBloc>().add(const MemberEvent.fetchClients());
+        context.read<MemberBloc>().add(const FetchClients());
       } else {
-        context.read<MemberBloc>().add(const MemberEvent.fetchMembers());
+        context.read<MemberBloc>().add(const FetchMembers());
       }
     } else {
-      context.read<MemberBloc>().add(const MemberEvent.fetchMembers());
+      context.read<MemberBloc>().add(const FetchMembers());
     }
   }
 
@@ -66,7 +66,7 @@ class _MembersScreenState extends State<MembersScreen> {
         builder: (context, state) {
           if (state is MemberLoading) {
             return const Center(child: CircularProgressIndicator());
-          } else if (state is MemberMembersLoaded) {
+          } else if (state is MemberLoaded) {
             return _buildMembersList(state.members);
           } else if (state is MemberError) {
             return Center(child: Text('Error: ${state.message}'));

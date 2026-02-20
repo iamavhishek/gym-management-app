@@ -67,25 +67,6 @@ class AuthRepository {
     return UserModel.fromJson(userJson);
   }
 
-  Future<void> register(
-    String email,
-    String password,
-    String firstName,
-    String lastName,
-    String role,
-  ) async {
-    await _apiRepository.post(
-      '/auth/register',
-      body: {
-        'email': email,
-        'password': password,
-        'firstName': firstName,
-        'lastName': lastName,
-        'role': role,
-      },
-    );
-  }
-
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();

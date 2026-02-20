@@ -35,7 +35,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<MemberBloc>().add(const MemberEvent.fetchMembers());
+    context.read<MemberBloc>().add(const FetchMembers());
     context.read<PlansBloc>().add(const PlansEvent.started());
   }
 
@@ -94,12 +94,12 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
               // Member Selector
               BlocConsumer<MemberBloc, MemberState>(
                 listener: (context, state) {
-                  if (state is MemberMembersLoaded) {
+                  if (state is MemberLoaded) {
                     _onMembersLoaded(state.members);
                   }
                 },
                 builder: (context, state) {
-                  if (state is MemberMembersLoaded) {
+                  if (state is MemberLoaded) {
                     return DropdownButtonFormField<MemberModel>(
                       value: _selectedMember,
                       decoration: InputDecoration(
@@ -271,6 +271,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
+                    // borderSide: BorderSide.none,
                   ),
                   backgroundColor: AppTheme.primaryBlue,
                 ),

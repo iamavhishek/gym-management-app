@@ -20,7 +20,7 @@ class _TrainersScreenState extends State<TrainersScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<TrainerBloc>().add(const TrainerEvent.fetchTrainers());
+    context.read<TrainerBloc>().add(const FetchTrainers());
   }
 
   @override
@@ -54,7 +54,7 @@ class _TrainersScreenState extends State<TrainersScreen> {
 
     return RefreshIndicator(
       onRefresh: () async {
-        context.read<TrainerBloc>().add(const TrainerEvent.fetchTrainers());
+        context.read<TrainerBloc>().add(const FetchTrainers());
       },
       child: ListView.builder(
         itemCount: trainers.length,

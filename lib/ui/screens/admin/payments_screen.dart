@@ -30,7 +30,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   void initState() {
     super.initState();
     context.read<PaymentBloc>().add(const PaymentEvent.fetchPayments());
-    context.read<MemberBloc>().add(const MemberEvent.fetchMembers());
+    context.read<MemberBloc>().add(const FetchMembers());
     context.read<PlansBloc>().add(const PlansEvent.started());
 
     if (widget.memberId != null) {
@@ -55,7 +55,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
               context.read<PaymentBloc>().add(
                 const PaymentEvent.fetchPayments(),
               );
-              context.read<MemberBloc>().add(const MemberEvent.fetchMembers());
+              context.read<MemberBloc>().add(const FetchMembers());
               context.read<PlansBloc>().add(const PlansEvent.started());
             },
           ),
@@ -253,20 +253,23 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                       child: BlocBuilder<MemberBloc, MemberState>(
                         builder: (context, memberState) {
                           String memberName = 'Unknown Member';
-                          if (memberState is MemberMembersLoaded) {
-                            final member = memberState.members.firstWhere(
-                              (m) =>
-                                  m.activeMembershipId == payment.membershipId,
-                              orElse: () => memberState.members.firstWhere(
-                                (m) => m.id == payment.memberId,
+                          if (memberState is MemberLoaded) {
+                            try {
+                              final member = memberState.members.firstWhere(
+                                (m) =>
+                                    m.activeMembershipId ==
+                                    payment.membershipId,
                                 orElse: () => memberState.members.firstWhere(
-                                  (m) => m.id == payment.membershipId,
-                                  orElse: () => memberState.members.first,
+                                  (m) => m.id == payment.memberId,
+                                  orElse: () => memberState.members.firstWhere(
+                                    (m) => m.id == payment.membershipId,
+                                    orElse: () => memberState.members.first,
+                                  ),
                                 ),
-                              ),
-                            );
-                            memberName =
-                                '${member.user?.firstName} ${member.user?.lastName}';
+                              );
+                              memberName =
+                                  '${member.user?.firstName} ${member.user?.lastName}';
+                            } catch (_) {}
                           }
                           return Text(
                             memberName,
@@ -369,28 +372,36 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                       if (value == 'edit') {
                         _showEditPaymentDialog(payment);
                       } else if (value == 'edit_membership') {
-                        // Navigate to edit membership
-                        // Try to find memberId if possible
                         final memberId = payment.memberId;
                         if (memberId != null) {
                           context.push(
                             '${AppRoutes.adminMembers}/$memberId/membership-edit',
                           );
                         } else {
-                          // Try to find in loaded members if possible
                           final memberState = context.read<MemberBloc>().state;
-                          if (memberState is MemberMembersLoaded) {
-                            final member = memberState.members.firstWhere(
-                              (m) =>
-                                  m.activeMembershipId == payment.membershipId,
-                              orElse: () => memberState.members.firstWhere(
-                                (m) => m.id == payment.membershipId, // fallback
-                                orElse: () => memberState.members.first,
-                              ),
-                            );
-                            context.push(
-                              '${AppRoutes.adminMembers}/${member.id}/membership-edit',
-                            );
+                          if (memberState is MemberLoaded) {
+                            try {
+                              final member = memberState.members.firstWhere(
+                                (m) =>
+                                    m.activeMembershipId ==
+                                    payment.membershipId,
+                                orElse: () => memberState.members.firstWhere(
+                                  (m) => m.id == payment.membershipId,
+                                  orElse: () => memberState.members.first,
+                                ),
+                              );
+                              context.push(
+                                '${AppRoutes.adminMembers}/${member.id}/membership-edit',
+                              );
+                            } catch (_) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Could not find associated member',
+                                  ),
+                                ),
+                              );
+                            }
                           } else {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(

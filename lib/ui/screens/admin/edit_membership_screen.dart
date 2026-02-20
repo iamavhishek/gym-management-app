@@ -31,9 +31,7 @@ class _EditMembershipScreenState extends State<EditMembershipScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<MemberBloc>().add(
-      MemberEvent.fetchMemberDetails(widget.memberId),
-    );
+    context.read<MemberBloc>().add(FetchMemberDetails(widget.memberId));
     context.read<PlansBloc>().add(const PlansEvent.started());
   }
 
@@ -80,7 +78,7 @@ class _EditMembershipScreenState extends State<EditMembershipScreen> {
                     } catch (_) {}
                   }
                 });
-              } else if (state is MemberUpdateSuccess) {
+              } else if (state is MemberSuccess) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(state.message)),
                 );
@@ -336,7 +334,7 @@ class _EditMembershipScreenState extends State<EditMembershipScreen> {
     };
 
     context.read<MemberBloc>().add(
-      MemberEvent.updateMember(widget.memberId, updates),
+      UpdateMember(id: widget.memberId, data: updates),
     );
   }
 }

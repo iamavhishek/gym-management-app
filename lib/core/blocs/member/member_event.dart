@@ -1,24 +1,29 @@
-import 'package:freezed_annotation/freezed_annotation.dart';
+abstract class MemberEvent {
+  const MemberEvent();
+}
 
-part 'member_event.freezed.dart';
+class FetchMembers extends MemberEvent {
+  final int page;
+  final int limit;
+  const FetchMembers({this.page = 1, this.limit = 20});
+}
 
-@freezed
-class MemberEvent with _$MemberEvent {
-  const factory MemberEvent.profileStarted() = _ProfileStarted;
-  const factory MemberEvent.updateProfile({
-    String? phone,
-    String? height,
-    String? weight,
-    String? goals,
-  }) = _UpdateProfile;
-  const factory MemberEvent.fetchMembers({@Default(1) int page}) =
-      _FetchMembers;
-  const factory MemberEvent.createMember(Map<String, dynamic> memberData) =
-      _CreateMember;
-  const factory MemberEvent.updateMember(
-    String id,
-    Map<String, dynamic> data,
-  ) = _UpdateMember;
-  const factory MemberEvent.fetchClients() = _FetchClients;
-  const factory MemberEvent.fetchMemberDetails(String id) = _FetchMemberDetails;
+class FetchMemberDetails extends MemberEvent {
+  final String id;
+  const FetchMemberDetails(this.id);
+}
+
+class CreateMember extends MemberEvent {
+  final Map<String, dynamic> data;
+  const CreateMember(this.data);
+}
+
+class UpdateMember extends MemberEvent {
+  final String id;
+  final Map<String, dynamic> data;
+  const UpdateMember({required this.id, required this.data});
+}
+
+class FetchClients extends MemberEvent {
+  const FetchClients();
 }
