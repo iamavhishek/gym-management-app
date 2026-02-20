@@ -7,6 +7,7 @@ import 'package:gym_management_app/core/blocs/plans/plans_state.dart';
 import 'package:gym_management_app/core/config/constants.dart';
 import 'package:gym_management_app/core/models/payment_model.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
+import 'package:gym_management_app/ui/widgets/admin_top_bar.dart';
 
 class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
@@ -24,9 +25,9 @@ class _PlansScreenState extends State<PlansScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Membership Plans')),
-      body: BlocConsumer<PlansBloc, PlansState>(
+    return Material(
+      color: const Color(0xFFF8FAFC),
+      child: BlocConsumer<PlansBloc, PlansState>(
         listener: (context, state) {
           if (state is PlansError) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -38,34 +39,123 @@ class _PlansScreenState extends State<PlansScreen> {
           }
         },
         builder: (context, state) {
-          if (state is PlansInitial || state is PlansLoading) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (state is PlansError) {
-            return Center(child: Text('Error: ${state.message}'));
-          } else if (state is PlansLoaded) {
-            return RefreshIndicator(
-              onRefresh: () async {
-                context.read<PlansBloc>().add(const PlansEvent.started());
-              },
-              child: state.plans.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: state.plans.length,
-                      itemBuilder: (context, index) =>
-                          _buildPlanCard(state.plans[index]),
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.of(context).size.width > 900 ? 40 : 20,
+              vertical: 32,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AdminTopBar(searchHint: 'Search plans...'),
+                const SizedBox(height: 32),
+                _buildBreadcrumbs(),
+                const SizedBox(height: 24),
+                _buildHeader(),
+                const SizedBox(height: 32),
+                if (state is PlansInitial || state is PlansLoading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: CircularProgressIndicator(),
                     ),
-            );
-          } else {
-            return const Center(child: CircularProgressIndicator());
-          }
+                  )
+                else if (state is PlansError)
+                  Center(child: Text('Error: ${state.message}'))
+                else if (state is PlansLoaded)
+                  state.plans.isEmpty
+                      ? _buildEmptyState()
+                      : Column(
+                          children: state.plans
+                              .map((plan) => _buildPlanCard(plan))
+                              .toList(),
+                        )
+                else
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+              ],
+            ),
+          );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showPlanDialog(),
-        icon: const Icon(Icons.add),
-        label: const Text('Add Plan'),
-      ),
+    );
+  }
+
+  Widget _buildBreadcrumbs() {
+    return Row(
+      children: [
+        Text(
+          'Home',
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: 16,
+            color: AppTheme.textSecondary,
+          ),
+        ),
+        Text(
+          'Membership Plans',
+          style: GoogleFonts.inter(
+            color: AppTheme.primaryDark,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Plans & Pricing',
+              style: GoogleFonts.outfit(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryDark,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Define membership tiers and their respective benefits.',
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        ElevatedButton.icon(
+          onPressed: () => _showPlanDialog(),
+          icon: const Icon(Icons.add_rounded, size: 20),
+          label: const Text('Add New Plan'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryBlue,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            elevation: 0,
+          ),
+        ),
+      ],
     );
   }
 

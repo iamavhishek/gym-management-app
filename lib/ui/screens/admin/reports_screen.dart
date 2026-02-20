@@ -6,6 +6,7 @@ import 'package:gym_management_app/core/blocs/stats/stats_bloc.dart';
 import 'package:gym_management_app/core/blocs/stats/stats_event.dart';
 import 'package:gym_management_app/core/blocs/stats/stats_state.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
+import 'package:gym_management_app/ui/widgets/admin_top_bar.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -31,54 +32,140 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Reports'),
-        actions: [
-          DropdownButton<String>(
-            value: _selectedPeriod,
-            items: const [
-              DropdownMenuItem(value: 'day', child: Text('Daily')),
-              DropdownMenuItem(value: 'week', child: Text('Weekly')),
-              DropdownMenuItem(value: 'month', child: Text('Monthly')),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() => _selectedPeriod = value);
-                _loadReports();
-              }
-            },
+    return Material(
+      color: const Color(0xFFF8FAFC),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.of(context).size.width > 900 ? 40 : 20,
+          vertical: 32,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AdminTopBar(searchHint: 'Search reports, data...'),
+            const SizedBox(height: 32),
+            _buildBreadcrumbs(),
+            const SizedBox(height: 24),
+            _buildHeader(),
+            const SizedBox(height: 32),
+            BlocBuilder<StatsBloc, StatsState>(
+              builder: (context, state) {
+                if (state is StatsLoading) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                } else if (state is StatsFinancialLoaded) {
+                  return Column(
+                    children: [
+                      _buildRevenueCard(state.report),
+                      const SizedBox(height: 16),
+                      _buildRevenueChart(state.report),
+                      const SizedBox(height: 16),
+                      _buildMembershipBreakdown(state.report),
+                    ],
+                  );
+                } else if (state is StatsError) {
+                  return Center(child: Text('Error: ${state.message}'));
+                } else {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBreadcrumbs() {
+    return Row(
+      children: [
+        Text(
+          'Home',
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
           ),
-        ],
-      ),
-      body: BlocBuilder<StatsBloc, StatsState>(
-        builder: (context, state) {
-          if (state is StatsLoading) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (state is StatsFinancialLoaded) {
-            return RefreshIndicator(
-              onRefresh: () async => _loadReports(),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildRevenueCard(state.report),
-                    const SizedBox(height: 16),
-                    _buildRevenueChart(state.report),
-                    const SizedBox(height: 16),
-                    _buildMembershipBreakdown(state.report),
-                  ],
-                ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: 16,
+            color: AppTheme.textSecondary,
+          ),
+        ),
+        Text(
+          'Reports & Analytics',
+          style: GoogleFonts.inter(
+            color: AppTheme.primaryDark,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Business Intelligence',
+              style: GoogleFonts.outfit(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryDark,
               ),
-            );
-          } else if (state is StatsError) {
-            return Center(child: Text('Error: ${state.message}'));
-          } else {
-            return const Center(child: CircularProgressIndicator());
-          }
-        },
-      ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Detailed financial reports and membership trends.',
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.outlineLight.withOpacity(0.5)),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: _selectedPeriod,
+              items: const [
+                DropdownMenuItem(value: 'day', child: Text('Daily View')),
+                DropdownMenuItem(value: 'week', child: Text('Weekly View')),
+                DropdownMenuItem(value: 'month', child: Text('Monthly View')),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _selectedPeriod = value);
+                  _loadReports();
+                }
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 

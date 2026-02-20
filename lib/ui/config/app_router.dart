@@ -13,6 +13,7 @@ import 'package:gym_management_app/ui/screens/admin/add_trainer_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/dashboard_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/edit_membership_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/member_detail_screen.dart';
+import 'package:gym_management_app/ui/screens/admin/members_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/payments_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/plans_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/record_payment_screen.dart';
@@ -21,7 +22,6 @@ import 'package:gym_management_app/ui/screens/admin/trainer_detail_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/trainers_screen.dart';
 import 'package:gym_management_app/ui/screens/auth/login_screen.dart';
 import 'package:gym_management_app/ui/screens/auth/otp_screen.dart';
-import 'package:gym_management_app/ui/screens/common/members_screen.dart';
 import 'package:gym_management_app/ui/screens/common/splash_screen.dart';
 import 'package:gym_management_app/ui/widgets/scaffold_with_navbar.dart';
 
@@ -132,6 +132,10 @@ class AppRouter {
                   icon: Icon(Icons.analytics_rounded),
                   label: 'Analytics',
                 ),
+                NavigationDestination(
+                  icon: Icon(Icons.card_membership_rounded),
+                  label: 'Plans',
+                ),
               ],
             );
           },
@@ -238,13 +242,15 @@ class AppRouter {
                 ),
               ],
             ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: AppRoutes.adminPlans,
+                  builder: (context, state) => const PlansScreen(),
+                ),
+              ],
+            ),
           ],
-        ),
-
-        // Independent routes
-        GoRoute(
-          path: AppRoutes.adminPlans,
-          builder: (context, state) => const PlansScreen(),
         ),
       ],
     );

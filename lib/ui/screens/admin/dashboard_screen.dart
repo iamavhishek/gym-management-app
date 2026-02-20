@@ -8,6 +8,7 @@ import 'package:gym_management_app/ui/config/theme.dart';
 import 'package:gym_management_app/ui/widgets/dashboard/daily_checkins_chart.dart';
 import 'package:gym_management_app/ui/widgets/dashboard/live_activity_widget.dart';
 import 'package:gym_management_app/ui/widgets/dashboard/recent_members_table.dart';
+import 'package:gym_management_app/ui/widgets/admin_top_bar.dart';
 import 'package:gym_management_app/ui/widgets/gym_stat_card.dart';
 
 class AdminDashboard extends StatefulWidget {
@@ -39,9 +40,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
       'attendanceRate': '88.2',
     };
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: _buildDashboardBody(dummyStats),
+    return Material(
+      color: const Color(0xFFF8FAFC),
+      child: _buildDashboardBody(dummyStats),
     );
   }
 
@@ -69,123 +70,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Widget _buildTopBar() {
-    return Row(
-      children: [
-        if (MediaQuery.of(context).size.width < 900)
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: IconButton(
-              icon: const Icon(Icons.menu_rounded),
-              onPressed: () {}, // Handled by bottom nav in this app
-            ),
-          ),
-        Expanded(
-          child: Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.outlineLight.withOpacity(0.5)),
-            ),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search data, members...',
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  color: AppTheme.textSecondary,
-                  size: 20,
-                ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                hintStyle: GoogleFonts.inter(
-                  color: AppTheme.textSecondary,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        _buildIconAction(Icons.notifications_none_rounded, hasBadge: true),
-        const SizedBox(width: 16),
-        _buildUserAccess(),
-      ],
-    );
-  }
-
-  Widget _buildIconAction(IconData icon, {bool hasBadge = false}) {
-    return Stack(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.outlineLight.withOpacity(0.5)),
-          ),
-          child: Icon(icon, size: 20, color: AppTheme.textMain),
-        ),
-        if (hasBadge)
-          Positioned(
-            top: 8,
-            right: 8,
-            child: Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                color: Color(0xFFEF4444),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildUserAccess() {
-    final isWide = MediaQuery.of(context).size.width > 600;
-    return Row(
-      children: [
-        if (isWide)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Alex Rivera',
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: AppTheme.primaryDark,
-                ),
-              ),
-              Text(
-                'ADMIN MANAGER',
-                style: GoogleFonts.inter(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  color: AppTheme.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(width: 12),
-        Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppTheme.primaryBlue.withOpacity(0.1)),
-          ),
-          child: const CircleAvatar(
-            radius: 18,
-            backgroundImage: NetworkImage('https://i.pravatar.cc/150?u=alex'),
-          ),
-        ),
-      ],
-    );
+    return const AdminTopBar();
   }
 
   Widget _buildBreadcrumbs() {
@@ -222,18 +107,19 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget _buildStatsGrid(Map<String, dynamic> stats) {
     final width = MediaQuery.of(context).size.width;
     int crossAxisCount = 4;
-    if (width < 600)
-      crossAxisCount = 1;
-    else if (width < 1100)
+    if (width < 500) {
       crossAxisCount = 2;
+    } else if (width < 1100) {
+      crossAxisCount = 2;
+    }
 
     return GridView.count(
       crossAxisCount: crossAxisCount,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 20,
-      crossAxisSpacing: 20,
-      childAspectRatio: width < 600 ? 2.8 : (width < 1200 ? 2.2 : 2.5),
+      mainAxisSpacing: 16,
+      crossAxisSpacing: 16,
+      childAspectRatio: width < 500 ? 1.4 : (width < 1100 ? 2.2 : 2.5),
       children: [
         GymStatCard(
           label: 'Total Members',
@@ -330,7 +216,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text(
                           title,

@@ -29,6 +29,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
         }
 
         return Scaffold(
+          drawer: _buildSidebar(context),
           body: navigationShell,
           bottomNavigationBar: Container(
             decoration: BoxDecoration(

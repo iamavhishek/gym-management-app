@@ -13,6 +13,7 @@ import 'package:gym_management_app/core/blocs/plans/plans_event.dart';
 import 'package:gym_management_app/core/config/routes.dart';
 import 'package:gym_management_app/core/models/payment_model.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
+import 'package:gym_management_app/ui/widgets/admin_top_bar.dart';
 import 'package:intl/intl.dart';
 
 class PaymentsScreen extends StatefulWidget {
@@ -45,23 +46,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Payments Management'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              context.read<PaymentBloc>().add(
-                const PaymentEvent.fetchPayments(),
-              );
-              context.read<MemberBloc>().add(const FetchMembers());
-              context.read<PlansBloc>().add(const PlansEvent.started());
-            },
-          ),
-        ],
-      ),
-      body: BlocConsumer<PaymentBloc, PaymentState>(
+    return Material(
+      color: const Color(0xFFF8FAFC),
+      child: BlocConsumer<PaymentBloc, PaymentState>(
         listener: (context, state) {
           if (state is PaymentSuccess) {
             ScaffoldMessenger.of(
@@ -77,22 +64,117 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           }
         },
         builder: (context, state) {
-          if (state is PaymentLoading) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (state is PaymentLoaded) {
-            return _buildBody(state.payments);
-          } else if (state is PaymentError) {
-            return Center(child: Text('Error: ${state.message}'));
-          } else {
-            return const Center(child: CircularProgressIndicator());
-          }
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.of(context).size.width > 900 ? 40 : 20,
+              vertical: 32,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AdminTopBar(searchHint: 'Search payments, invoices...'),
+                const SizedBox(height: 32),
+                _buildBreadcrumbs(),
+                const SizedBox(height: 24),
+                _buildHeader(),
+                const SizedBox(height: 32),
+                if (state is PaymentLoading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else if (state is PaymentLoaded)
+                  _buildBody(state.payments)
+                else if (state is PaymentError)
+                  Center(child: Text('Error: ${state.message}'))
+                else
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+              ],
+            ),
+          );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(AppRoutes.adminPaymentsRecord),
-        icon: const Icon(Icons.add),
-        label: const Text('Record Payment'),
-      ),
+    );
+  }
+
+  Widget _buildBreadcrumbs() {
+    return Row(
+      children: [
+        Text(
+          'Home',
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: 16,
+            color: AppTheme.textSecondary,
+          ),
+        ),
+        Text(
+          'Payments',
+          style: GoogleFonts.inter(
+            color: AppTheme.primaryDark,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Payments Management',
+              style: GoogleFonts.outfit(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryDark,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Track revenue, invoices, and membership transactions.',
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        ElevatedButton.icon(
+          onPressed: () => context.push(AppRoutes.adminPaymentsRecord),
+          icon: const Icon(Icons.add_rounded, size: 20),
+          label: const Text('Record Payment'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryBlue,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            elevation: 0,
+          ),
+        ),
+      ],
     );
   }
 
@@ -103,23 +185,16 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       children: [
         _buildStatsOverview(payments),
         _buildFilters(),
-        Expanded(
-          child: filtered.isEmpty
-              ? const Center(child: Text('No payments found'))
-              : RefreshIndicator(
-                  onRefresh: () async {
-                    context.read<PaymentBloc>().add(
-                      const PaymentEvent.fetchPayments(),
-                    );
-                  },
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) =>
-                        _buildPaymentCard(filtered[index]),
-                  ),
-                ),
-        ),
+        const SizedBox(height: 16),
+        if (filtered.isEmpty)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Text('No payments found'),
+            ),
+          )
+        else
+          ...filtered.map((p) => _buildPaymentCard(p)),
       ],
     );
   }

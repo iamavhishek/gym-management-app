@@ -8,6 +8,7 @@ import 'package:gym_management_app/core/blocs/trainer/trainer_state.dart';
 import 'package:gym_management_app/core/config/routes.dart';
 import 'package:gym_management_app/core/models/trainer_model.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
+import 'package:gym_management_app/ui/widgets/admin_top_bar.dart';
 
 class TrainersScreen extends StatefulWidget {
   const TrainersScreen({super.key});
@@ -25,25 +26,122 @@ class _TrainersScreenState extends State<TrainersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Trainers')),
-      body: BlocBuilder<TrainerBloc, TrainerState>(
-        builder: (context, state) {
-          if (state is TrainerLoading) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (state is TrainerLoaded) {
-            return _buildTrainersList(state.trainers);
-          } else if (state is TrainerError) {
-            return Center(child: Text('Error: ${state.message}'));
-          } else {
-            return const Center(child: CircularProgressIndicator());
-          }
-        },
+    return Material(
+      color: const Color(0xFFF8FAFC),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.of(context).size.width > 900 ? 40 : 20,
+          vertical: 32,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AdminTopBar(searchHint: 'Search trainers...'),
+            const SizedBox(height: 32),
+            _buildBreadcrumbs(),
+            const SizedBox(height: 24),
+            _buildHeader(),
+            const SizedBox(height: 32),
+            BlocBuilder<TrainerBloc, TrainerState>(
+              builder: (context, state) {
+                if (state is TrainerLoading) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                } else if (state is TrainerLoaded) {
+                  return _buildTrainersList(state.trainers);
+                } else if (state is TrainerError) {
+                  return Center(child: Text('Error: ${state.message}'));
+                } else {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60),
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push(AppRoutes.adminTrainersAdd),
-        child: const Icon(Icons.add),
-      ),
+    );
+  }
+
+  Widget _buildBreadcrumbs() {
+    return Row(
+      children: [
+        Text(
+          'Home',
+          style: GoogleFonts.inter(
+            color: AppTheme.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: 16,
+            color: AppTheme.textSecondary,
+          ),
+        ),
+        Text(
+          'Trainers',
+          style: GoogleFonts.inter(
+            color: AppTheme.primaryDark,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Trainer Management',
+              style: GoogleFonts.outfit(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryDark,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Manage your expert coaching staff and their specialties.',
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        ElevatedButton.icon(
+          onPressed: () => context.push(AppRoutes.adminTrainersAdd),
+          icon: const Icon(Icons.add_rounded, size: 20),
+          label: const Text('Add New Trainer'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryBlue,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            elevation: 0,
+          ),
+        ),
+      ],
     );
   }
 
@@ -52,14 +150,8 @@ class _TrainersScreenState extends State<TrainersScreen> {
       return const Center(child: Text('No trainers found'));
     }
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        context.read<TrainerBloc>().add(const FetchTrainers());
-      },
-      child: ListView.builder(
-        itemCount: trainers.length,
-        itemBuilder: (context, index) => _buildTrainerCard(trainers[index]),
-      ),
+    return Column(
+      children: trainers.map((t) => _buildTrainerCard(t)).toList(),
     );
   }
 
