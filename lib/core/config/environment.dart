@@ -14,11 +14,11 @@ enum AppEnvironment {
   String get baseUrl {
     switch (this) {
       case AppEnvironment.dev:
-        return 'http://localhost:3000/api';
+        return 'https://gym-api.asraf-ansari.com.np';
       case AppEnvironment.staging:
         return 'https://gym-api.asraf-ansari.com.np';
       case AppEnvironment.prod:
-        return 'http://localhost:3000/api';
+        return 'https://gym-api.asraf-ansari.com.np';
     }
   }
 }

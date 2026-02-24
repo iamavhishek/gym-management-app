@@ -28,65 +28,65 @@ import 'package:gym_management_app/ui/widgets/scaffold_with_navbar.dart';
 class AppRouter {
   static GoRouter createRouter(
     AuthBloc authBloc, {
-    String initialLocation = AppRoutes.splash,
+    String initialLocation = AppRoutes.adminDashboard,
   }) {
     return GoRouter(
       initialLocation: initialLocation,
       refreshListenable: _AuthRefreshListenable(authBloc),
       redirect: (context, state) {
-        final authState = authBloc.state;
-        final path = state.matchedLocation;
-        GymLogger.info(
-          'Router Redirect Check: path="$path", state=${authState.runtimeType}',
-        );
+        // final authState = authBloc.state;
+        // final path = state.matchedLocation;
+        // GymLogger.info(
+        //   'Router Redirect Check: path="$path", state=${authState.runtimeType}',
+        // );
 
-        final bool isAuthRoute =
-            path == AppRoutes.login || path == AppRoutes.otp;
+        // final bool isAuthRoute =
+        //     path == AppRoutes.login || path == AppRoutes.otp;
 
-        final bool isSplash = path == AppRoutes.splash || path == '/';
+        // final bool isSplash = path == AppRoutes.splash || path == '/';
 
-        if (authState is AuthAuthenticated) {
-          final user = authState.user;
-          final userRole = UserRole.fromName(user.role);
-          final role = userRole.name;
+        // if (authState is AuthAuthenticated) {
+        //   final user = authState.user;
+        //   final userRole = UserRole.fromName(user.role);
+        //   final role = userRole.name;
 
-          final isAuthorized =
-              userRole == UserRole.admin || userRole == UserRole.manager;
+        //   final isAuthorized =
+        //       userRole == UserRole.admin || userRole == UserRole.manager;
 
-          GymLogger.info(
-            'User Authed INFO: role="$role", enum=${userRole.name}, isAuthorized=$isAuthorized',
-          );
+        //   GymLogger.info(
+        //     'User Authed INFO: role="$role", enum=${userRole.name}, isAuthorized=$isAuthorized',
+        //   );
 
-          if (!isAuthorized) {
-            GymLogger.warning(
-              'UNAUTHORIZED ROLE: $role attempting to access Admin App. Logging out.',
-            );
-            authBloc.add(const AuthEvent.logout());
-            return AppRoutes.login;
-          }
+        //   if (!isAuthorized) {
+        //     GymLogger.warning(
+        //       'UNAUTHORIZED ROLE: $role attempting to access Admin App. Logging out.',
+        //     );
+        //     authBloc.add(const AuthEvent.logout());
+        //     return AppRoutes.login;
+        //   }
 
-          if (isAuthRoute || isSplash) {
-            GymLogger.info(
-              'REDIRECTING authed user from $path to dashboard: ${AppRoutes.adminDashboard}',
-            );
-            return AppRoutes.adminDashboard;
-          }
+        //   if (isAuthRoute || isSplash) {
+        //     GymLogger.info(
+        //       'REDIRECTING authed user from $path to dashboard: ${AppRoutes.adminDashboard}',
+        //     );
+        //     return AppRoutes.adminDashboard;
+        //   }
 
-          if (!path.startsWith('/admin') && !isAuthRoute && !isSplash) {
-            GymLogger.warning(
-              'RBAC DENIED: Path $path is not an admin path. Redirecting to ${AppRoutes.adminDashboard}',
-            );
-            return AppRoutes.adminDashboard;
-          }
+        //   if (!path.startsWith('/admin') && !isAuthRoute && !isSplash) {
+        //     GymLogger.warning(
+        //       'RBAC DENIED: Path $path is not an admin path. Redirecting to ${AppRoutes.adminDashboard}',
+        //     );
+        //     return AppRoutes.adminDashboard;
+        //   }
 
-          GymLogger.info('ACCESS GRANTED to $path');
-          return null;
-        } else if (authState is AuthUnauthenticated) {
-          if (!isAuthRoute) {
-            GymLogger.info('UNAUTHED ACCESS: Redirecting from $path to login.');
-            return AppRoutes.login;
-          }
-        }
+        //   GymLogger.info('ACCESS GRANTED to $path');
+        //   return null;
+        // } else if (authState is AuthUnauthenticated) {
+        //   if (!isAuthRoute) {
+        //     GymLogger.info('UNAUTHED ACCESS: Redirecting from $path to login.');
+        //     return AppRoutes.adminDashboard;
+        //   }
+        // }
         return null;
       },
       routes: [

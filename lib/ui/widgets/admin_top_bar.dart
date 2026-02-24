@@ -38,6 +38,7 @@ class AdminTopBar extends StatelessWidget {
           child: showSearch
               ? Container(
                   height: 48,
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
