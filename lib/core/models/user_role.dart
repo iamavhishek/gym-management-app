@@ -1,6 +1,8 @@
 enum UserRole {
   admin(2, 'admin'),
   manager(3, 'manager'),
+  trainer(4, 'trainer'),
+  customer(5, 'customer'),
   unknown(0, 'unknown')
   ;
 

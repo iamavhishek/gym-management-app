@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:gym_management_app/core/config/constants.dart';
 import 'package:gym_management_app/core/models/user_model.dart';
+import 'package:gym_management_app/core/models/user_role.dart';
 import 'package:gym_management_app/core/repositories/api_repository.dart';
 import 'package:gym_management_app/core/utils/logger.dart';
-import 'package:gym_management_app/core/models/user_role.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthRepository {
@@ -12,10 +12,13 @@ class AuthRepository {
 
   AuthRepository(this._apiRepository);
 
+  Stream<void> get logoutStream => _apiRepository.logoutStream;
+
   Future<void> requestOtp(String email) async {
     await _apiRepository.post(
       '/auth/request-otp',
       body: {'identifier': email},
+      isProtected: false,
     );
   }
 
@@ -23,6 +26,7 @@ class AuthRepository {
     final response = await _apiRepository.post(
       '/auth/login',
       body: {'identifier': email, 'otp': otp},
+      isProtected: false,
     );
 
     GymLogger.info(
@@ -34,9 +38,9 @@ class AuthRepository {
       throw Exception('Invalid response from server: missing data object');
     }
 
-    // API returns tokens object with accessToken and refreshToken
     final tokens = data['tokens'] as Map<String, dynamic>?;
     final token = tokens?['accessToken'];
+    final refreshToken = tokens?['refreshToken'];
     final userJson = data['user'] as Map<String, dynamic>?;
 
     if (token == null || userJson == null) {
@@ -57,6 +61,12 @@ class AuthRepository {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(AppConstants.authTokenKey, token.toString());
+    if (refreshToken != null) {
+      await prefs.setString(
+        AppConstants.refreshTokenKey,
+        refreshToken.toString(),
+      );
+    }
     await prefs.setString(
       AppConstants.userRoleKey,
       userJson['role']?.toString() ?? '',

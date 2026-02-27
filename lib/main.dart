@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_bloc.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_bloc.dart';
 import 'package:gym_management_app/core/config/environment.dart';
 import 'package:gym_management_app/core/utils/logger.dart';
 import 'package:gym_management_app/ui/config/app_router.dart';
@@ -75,6 +76,7 @@ class _AppRouterContainerState extends State<AppRouterContainer> {
     super.initState();
     _router = AppRouter.createRouter(
       context.read<AuthBloc>(),
+      context.read<GymBloc>(),
     );
   }
 

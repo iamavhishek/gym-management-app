@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:gym_management_app/core/config/constants.dart';
@@ -7,80 +8,180 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiRepository {
   final String baseUrl;
+  final _logoutController = StreamController<void>.broadcast();
 
   ApiRepository({required this.baseUrl});
 
-  Future<Map<String, String>> _getHeaders() async {
+  Stream<void> get logoutStream => _logoutController.stream;
+
+  Future<Map<String, String>> _getHeaders({bool isProtected = true}) async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString(AppConstants.authTokenKey);
+    final gymId = prefs.getString(AppConstants.selectedGymIdKey);
     return {
       'Content-Type': 'application/json',
-      if (token != null) 'Authorization': 'Bearer $token',
+      if (token != null && isProtected) 'Authorization': 'Bearer $token',
+      'X-Gym-Id': ?gymId,
     };
   }
 
-  Future<dynamic> get(String endpoint, {Map<String, String>? params}) async {
-    final uri = Uri.parse('$baseUrl$endpoint').replace(queryParameters: params);
-    final headers = await _getHeaders();
-
+  Future<dynamic> _request(
+    Future<http.Response> Function() requestBuilder, {
+    required String endpoint,
+    bool isProtected = true,
+  }) async {
     try {
-      final response = await http.get(uri, headers: headers);
+      var response = await requestBuilder();
+
+      if (isProtected && response.statusCode == 401) {
+        final success = await _refreshToken();
+        if (success) {
+          response = await requestBuilder();
+        }
+      }
+
       return _handleResponse(response, endpoint);
     } catch (e, stack) {
-      GymLogger.error('GET Request failed: $uri', error: e, stackTrace: stack);
-      throw Exception('Network error: $e');
+      if (e is Exception && e.toString().contains('401')) {
+        // Handle specifically if needed, but _refreshToken should have handled it
+      }
+      GymLogger.error('Request failed: $endpoint', error: e, stackTrace: stack);
+      rethrow;
     }
   }
 
-  Future<dynamic> post(String endpoint, {dynamic body}) async {
-    final uri = Uri.parse('$baseUrl$endpoint');
-    final headers = await _getHeaders();
+  Future<dynamic> get(
+    String endpoint, {
+    Map<String, String>? params,
+    bool isProtected = true,
+  }) async {
+    return _request(
+      () async {
+        final uri = Uri.parse('$baseUrl$endpoint').replace(
+          queryParameters: params,
+        );
+        final headers = await _getHeaders(isProtected: isProtected);
+        return await http.get(uri, headers: headers);
+      },
+      endpoint: endpoint,
+      isProtected: isProtected,
+    );
+  }
 
+  Future<dynamic> post(
+    String endpoint, {
+    dynamic body,
+    bool isProtected = true,
+  }) async {
+    return _request(
+      () async {
+        final uri = Uri.parse('$baseUrl$endpoint');
+        final headers = await _getHeaders(isProtected: isProtected);
+        return await http.post(
+          uri,
+          headers: headers,
+          body: body != null ? jsonEncode(body) : null,
+        );
+      },
+      endpoint: endpoint,
+      isProtected: isProtected,
+    );
+  }
+
+  Future<dynamic> put(
+    String endpoint, {
+    dynamic body,
+    bool isProtected = true,
+  }) async {
+    return _request(
+      () async {
+        final uri = Uri.parse('$baseUrl$endpoint');
+        final headers = await _getHeaders(isProtected: isProtected);
+        return await http.put(
+          uri,
+          headers: headers,
+          body: body != null ? jsonEncode(body) : null,
+        );
+      },
+      endpoint: endpoint,
+      isProtected: isProtected,
+    );
+  }
+
+  Future<dynamic> delete(String endpoint, {bool isProtected = true}) async {
+    return _request(
+      () async {
+        final uri = Uri.parse('$baseUrl$endpoint');
+        final headers = await _getHeaders(isProtected: isProtected);
+        return await http.delete(uri, headers: headers);
+      },
+      endpoint: endpoint,
+      isProtected: isProtected,
+    );
+  }
+
+  Future<bool> _refreshToken() async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final refreshToken = prefs.getString(AppConstants.refreshTokenKey);
+      if (refreshToken == null) return false;
+
       final response = await http.post(
-        uri,
-        headers: headers,
-        body: jsonEncode(body),
+        Uri.parse('$baseUrl/auth/refresh-tokens'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'refreshToken': refreshToken}),
       );
-      return _handleResponse(response, endpoint);
-    } catch (e, stack) {
-      GymLogger.error('POST Request failed: $uri', error: e, stackTrace: stack);
-      throw Exception('Network error: $e');
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> jsonResponse =
+            jsonDecode(response.body) as Map<String, dynamic>;
+        final Map<String, dynamic>? data =
+            jsonResponse['data'] as Map<String, dynamic>?;
+        final Map<String, dynamic>? tokens =
+            data?['tokens'] as Map<String, dynamic>?;
+
+        String? findToken(String camelKey, String snakeKey) {
+          return tokens?[camelKey] as String? ??
+              tokens?[snakeKey] as String? ??
+              data?[camelKey] as String? ??
+              data?[snakeKey] as String? ??
+              jsonResponse[camelKey] as String? ??
+              jsonResponse[snakeKey] as String?;
+        }
+
+        final String? token =
+            findToken('accessToken', 'access_token') ??
+            jsonResponse['token'] as String?;
+
+        final String? newRefreshToken = findToken(
+          'refreshToken',
+          'refresh_token',
+        );
+
+        if (token != null) {
+          await prefs.setString(AppConstants.authTokenKey, token);
+          if (newRefreshToken != null) {
+            await prefs.setString(
+              AppConstants.refreshTokenKey,
+              newRefreshToken,
+            );
+          }
+          return true;
+        }
+      }
+
+      // If refresh fails or returns 401, clear tokens and notify for logout
+      await prefs.clear();
+      _logoutController.add(null);
+      return false;
+    } catch (e) {
+      GymLogger.error('Token refresh failed', error: e);
+      return false;
     }
   }
 
-  Future<dynamic> put(String endpoint, {dynamic body}) async {
-    final uri = Uri.parse('$baseUrl$endpoint');
-    final headers = await _getHeaders();
-
-    try {
-      final response = await http.put(
-        uri,
-        headers: headers,
-        body: jsonEncode(body),
-      );
-      return _handleResponse(response, endpoint);
-    } catch (e, stack) {
-      GymLogger.error('PUT Request failed: $uri', error: e, stackTrace: stack);
-      throw Exception('Network error: $e');
-    }
-  }
-
-  Future<dynamic> delete(String endpoint) async {
-    final uri = Uri.parse('$baseUrl$endpoint');
-    final headers = await _getHeaders();
-
-    try {
-      final response = await http.delete(uri, headers: headers);
-      return _handleResponse(response, endpoint);
-    } catch (e, stack) {
-      GymLogger.error(
-        'DELETE Request failed: $uri',
-        error: e,
-        stackTrace: stack,
-      );
-      throw Exception('Network error: $e');
-    }
+  void dispose() {
+    _logoutController.close();
   }
 
   dynamic _handleResponse(http.Response response, String endpoint) {

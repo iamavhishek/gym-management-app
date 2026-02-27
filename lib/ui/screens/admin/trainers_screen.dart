@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_bloc.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_state.dart';
 import 'package:gym_management_app/core/blocs/trainer/trainer_bloc.dart';
 import 'package:gym_management_app/core/blocs/trainer/trainer_event.dart';
 import 'package:gym_management_app/core/blocs/trainer/trainer_state.dart';
@@ -19,6 +21,9 @@ class TrainersScreen extends StatefulWidget {
 }
 
 class _TrainersScreenState extends State<TrainersScreen> {
+  String _searchQuery = '';
+  String _filterSpecialty = 'All';
+
   @override
   void initState() {
     super.initState();
@@ -29,35 +34,108 @@ class _TrainersScreenState extends State<TrainersScreen> {
   Widget build(BuildContext context) {
     final hPadding = MediaQuery.of(context).size.width > 900 ? 40.0 : 20.0;
 
-    return Material(
-      color: const Color(0xFFF8FAFC),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: hPadding),
+    return BlocConsumer<GymBloc, GymState>(
+      listener: (context, state) {
+        state.whenOrNull(
+          loaded: (availableGyms, selectedGym) {
+            if (selectedGym != null) {
+              context.read<TrainerBloc>().add(const FetchTrainers());
+            }
+          },
+        );
+      },
+      builder: (context, state) {
+        return state.maybeWhen(
+          loading: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
+          needsSelection: (availableGyms) => const Scaffold(
+            backgroundColor: Color(0xFFF8FAFC),
+            body: Padding(
+              padding: EdgeInsets.all(40),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const AdminTopBar(searchHint: 'Search trainers...'),
-                  const SizedBox(height: 32),
-                  _buildStatCards(),
-                  const SizedBox(height: 40),
-                  _buildHeader(),
-                  const SizedBox(height: 24),
+                  AdminTopBar(),
+                  Spacer(),
+                  Center(
+                    child: Text(
+                      'Please select a gym from the top bar to view trainers.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Spacer(),
                 ],
               ),
             ),
-            _buildTrainersSection(hPadding),
-          ],
-        ),
-      ),
+          ),
+          loaded: (availableGyms, selectedGym) {
+            if (selectedGym == null) {
+              return const Scaffold(
+                body: Center(child: Text('No gym selected.')),
+              );
+            }
+            return Scaffold(
+              backgroundColor: const Color(0xFFF8FAFC),
+              body: BlocBuilder<TrainerBloc, TrainerState>(
+                builder: (context, trainerState) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: hPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const AdminTopBar(
+                                searchHint: 'Search trainers...',
+                              ),
+                              const SizedBox(height: 32),
+                              if (trainerState is TrainerLoaded)
+                                _buildStatCards(trainerState.trainers)
+                              else
+                                _buildStatCards([]),
+                              const SizedBox(height: 40),
+                              _buildHeader(),
+                              const SizedBox(height: 24),
+                            ],
+                          ),
+                        ),
+                        if (trainerState is TrainerLoading)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 100),
+                              child: CircularProgressIndicator(),
+                            ),
+                          )
+                        else if (trainerState is TrainerLoaded)
+                          _buildTrainersTable(trainerState.trainers, hPadding)
+                        else if (trainerState is TrainerError)
+                          Center(child: Text('Error: ${trainerState.message}'))
+                        else
+                          _buildTrainersTable([], hPadding),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+          orElse: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildStatCards() {
+  Widget _buildStatCards(List<TrainerModel> trainers) {
+    final totalClients = trainers.fold<int>(
+      0,
+      (sum, t) => sum + t.activeClientsCount,
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final crossAxisCount = constraints.maxWidth > 1200
@@ -70,25 +148,25 @@ class _TrainersScreenState extends State<TrainersScreen> {
           mainAxisSpacing: 16,
           crossAxisSpacing: 16,
           childAspectRatio: constraints.maxWidth > 1200 ? 3.2 : 2.8,
-          children: const [
+          children: [
             GymStatCard(
               label: 'Total Trainers',
-              value: '24',
+              value: trainers.length.toString(),
               icon: Icons.people_alt_rounded,
-              growth: '+2 this month',
+              growth: '+0 this month',
             ),
             GymStatCard(
-              label: 'Active Now',
-              value: '18',
+              label: 'Active Clients',
+              value: totalClients.toString(),
               icon: Icons.bolt_rounded,
-              growth: '75% occupancy',
+              growth: 'Staff total',
               color: AppTheme.primaryBlue,
             ),
-            GymStatCard(
+            const GymStatCard(
               label: 'Classes Today',
-              value: '42',
+              value: '0',
               icon: Icons.calendar_today_rounded,
-              growth: '8 sessions left',
+              growth: 'sessions',
               color: AppTheme.primaryBlue,
             ),
           ],
@@ -133,7 +211,7 @@ class _TrainersScreenState extends State<TrainersScreen> {
                 _buildOutlineButton(
                   icon: Icons.filter_list_rounded,
                   label: 'Filter',
-                  onPressed: () {},
+                  onPressed: () => _showFilterSheet(),
                 ),
                 const SizedBox(width: 8),
                 _buildOutlineButton(
@@ -194,29 +272,19 @@ class _TrainersScreenState extends State<TrainersScreen> {
     );
   }
 
-  Widget _buildTrainersSection(double hPadding) {
-    return BlocBuilder<TrainerBloc, TrainerState>(
-      builder: (context, state) {
-        if (state is TrainerLoading) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 100),
-              child: CircularProgressIndicator(),
-            ),
-          );
-        } else if (state is TrainerLoaded) {
-          return _buildTrainersTable(state.trainers, hPadding);
-        } else if (state is TrainerError) {
-          return Center(child: Text('Error: ${state.message}'));
-        } else {
-          // Empty or Initial state
-          return _buildTrainersTable([], hPadding);
-        }
-      },
-    );
-  }
-
   Widget _buildTrainersTable(List<TrainerModel> trainers, double hPadding) {
+    final filtered = trainers.where((t) {
+      final name = '${t.firstName} ${t.lastName}'.toLowerCase();
+      final query = _searchQuery.toLowerCase();
+      final matchesQuery =
+          name.contains(query) ||
+          t.specialization.toLowerCase().contains(query);
+      final matchesSpecialty =
+          _filterSpecialty == 'All' ||
+          t.specialization.toLowerCase() == _filterSpecialty.toLowerCase();
+      return matchesQuery && matchesSpecialty;
+    }).toList();
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final double minTableWidth = 1000;
@@ -291,20 +359,20 @@ class _TrainersScreenState extends State<TrainersScreen> {
                         ),
                       ),
                       // Table Rows
-                      if (trainers.isEmpty)
+                      if (filtered.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 60),
                           child: Text('No trainers found'),
                         )
                       else
-                        ...trainers.map((trainer) => _buildTrainerRow(trainer)),
+                        ...filtered.map((trainer) => _buildTrainerRow(trainer)),
                     ],
                   ),
                 ),
               ),
 
               // Pagination Placeholder (as seen in image)
-              _buildPagination(trainers.length),
+              _buildPagination(filtered.length),
             ],
           ),
         );
@@ -572,5 +640,138 @@ class _TrainersScreenState extends State<TrainersScreen> {
             : AppTheme.textSecondary.withOpacity(0.5),
       ),
     );
+  }
+
+  void _showFilterSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => Container(
+          height: MediaQuery.of(context).size.height * 0.7,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(32),
+              topRight: Radius.circular(32),
+            ),
+          ),
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Filter Trainers',
+                        style: GoogleFonts.outfit(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryDark,
+                        ),
+                      ),
+                      Text(
+                        'Select criteria to narrow down search',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 32),
+              _buildFilterLabel('SPECIALIZATION'),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children:
+                    [
+                      'All',
+                      'Bodybuilding',
+                      'Yoga',
+                      'CrossFit',
+                      'Nutrition',
+                      'Cardio',
+                      'Powerlifting',
+                    ].map((s) {
+                      final isSelected = _filterSpecialty == s;
+                      return ChoiceChip(
+                        label: Text(s),
+                        selected: isSelected,
+                        onSelected: (v) {
+                          setSheetState(() => _filterSpecialty = s);
+                        },
+                      );
+                    }).toList(),
+              ),
+              const Spacer(),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () {
+                        _resetFilters();
+                        Navigator.pop(context);
+                      },
+                      child: const Text('Reset'),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        setState(() {});
+                        Navigator.pop(context);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryBlue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text('Apply Filters'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterLabel(String title) {
+    return Text(
+      title,
+      style: GoogleFonts.inter(
+        fontSize: 11,
+        fontWeight: FontWeight.w900,
+        color: AppTheme.textSecondary,
+        letterSpacing: 1.2,
+      ),
+    );
+  }
+
+  void _resetFilters() {
+    setState(() {
+      _searchQuery = '';
+      _filterSpecialty = 'All';
+    });
   }
 }

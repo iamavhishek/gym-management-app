@@ -7,8 +7,10 @@ class AppConstants {
 
   // Local Storage Keys
   static const String authTokenKey = 'auth_token';
+  static const String refreshTokenKey = 'refresh_token';
   static const String userRoleKey = 'user_role';
   static const String userIdKey = 'user_id';
+  static const String selectedGymIdKey = 'selected_gym_id';
 
   // User Roles
   static const String roleAdmin = 'admin';

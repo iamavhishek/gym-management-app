@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:gym_management_app/core/utils/logger.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_event.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_state.dart';
 import 'package:gym_management_app/core/repositories/auth_repository.dart';
+import 'package:gym_management_app/core/utils/logger.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository _authService;
+  late final StreamSubscription<void> _logoutSubscription;
 
   AuthBloc(this._authService) : super(const AuthState.initial()) {
+    _logoutSubscription = _authService.logoutStream.listen((_) {
+      add(const AuthEvent.logout());
+    });
     on<AuthEvent>((event, emit) async {
       GymLogger.info('AuthBloc Event: ${event.runtimeType}');
       await event.maybeWhen(
@@ -60,6 +66,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         orElse: () {},
       );
     });
+  }
+
+  @override
+  Future<void> close() {
+    _logoutSubscription.cancel();
+    return super.close();
   }
 
   @override

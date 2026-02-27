@@ -11,7 +11,8 @@ abstract class UserModel with _$UserModel {
     required String firstName,
     required String lastName,
     required String
-    role, // 'admin', 'manager', 'trainer', 'member', 'receptionist'
+    role, // 'admin', 'manager', 'trainer', 'member', 'receptionist', 'customer'
+    String? gymId,
     String? phone,
     String? profileImage,
     String? dateOfBirth,
