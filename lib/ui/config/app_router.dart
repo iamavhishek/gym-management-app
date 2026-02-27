@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_bloc.dart';
-import 'package:gym_management_app/core/blocs/auth/auth_event.dart';
 import 'package:gym_management_app/core/blocs/auth/auth_state.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_bloc.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_state.dart';
 import 'package:gym_management_app/core/config/routes.dart';
 import 'package:gym_management_app/core/utils/logger.dart';
-import 'package:gym_management_app/core/models/user_role.dart';
 import 'package:gym_management_app/ui/screens/admin/add_member_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/add_trainer_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/dashboard_screen.dart';
@@ -18,76 +18,66 @@ import 'package:gym_management_app/ui/screens/admin/payments_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/plans_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/record_payment_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/reports_screen.dart';
+import 'package:gym_management_app/ui/screens/admin/settings_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/trainer_detail_screen.dart';
 import 'package:gym_management_app/ui/screens/admin/trainers_screen.dart';
+import 'package:gym_management_app/ui/screens/admin/users_management_screen.dart';
 import 'package:gym_management_app/ui/screens/auth/login_screen.dart';
 import 'package:gym_management_app/ui/screens/auth/otp_screen.dart';
+import 'package:gym_management_app/ui/screens/common/gym_selection_screen.dart';
 import 'package:gym_management_app/ui/screens/common/splash_screen.dart';
 import 'package:gym_management_app/ui/widgets/scaffold_with_navbar.dart';
 
 class AppRouter {
   static GoRouter createRouter(
-    AuthBloc authBloc, {
+    AuthBloc authBloc,
+    GymBloc gymBloc, {
     String initialLocation = AppRoutes.adminDashboard,
   }) {
     return GoRouter(
       initialLocation: initialLocation,
-      refreshListenable: _AuthRefreshListenable(authBloc),
+      refreshListenable: _AppRefreshListenable(authBloc, gymBloc),
       redirect: (context, state) {
-        // final authState = authBloc.state;
-        // final path = state.matchedLocation;
-        // GymLogger.info(
-        //   'Router Redirect Check: path="$path", state=${authState.runtimeType}',
-        // );
+        final authState = authBloc.state;
+        final gymState = gymBloc.state;
+        final path = state.matchedLocation;
 
-        // final bool isAuthRoute =
-        //     path == AppRoutes.login || path == AppRoutes.otp;
+        final bool isAuthRoute =
+            path == AppRoutes.login || path == AppRoutes.otp;
 
-        // final bool isSplash = path == AppRoutes.splash || path == '/';
+        final bool isSplash = path == AppRoutes.splash;
 
-        // if (authState is AuthAuthenticated) {
-        //   final user = authState.user;
-        //   final userRole = UserRole.fromName(user.role);
-        //   final role = userRole.name;
+        return authState.maybeWhen(
+          authenticated: (user) {
+            // If authenticated and on login/otp/splash, go to dashboard
+            if (isAuthRoute || isSplash) {
+              return AppRoutes.adminDashboard;
+            }
 
-        //   final isAuthorized =
-        //       userRole == UserRole.admin || userRole == UserRole.manager;
+            // Check if gym selection is needed
+            if (gymState is GymNeedsSelection) {
+              if (path != AppRoutes.gymSelection) {
+                return AppRoutes.gymSelection;
+              }
+              return null;
+            }
 
-        //   GymLogger.info(
-        //     'User Authed INFO: role="$role", enum=${userRole.name}, isAuthorized=$isAuthorized',
-        //   );
+            // If a gym is selected and we are still on the selection screen, go to dashboard
+            if (path == AppRoutes.gymSelection && gymState is GymLoaded) {
+              return AppRoutes.adminDashboard;
+            }
 
-        //   if (!isAuthorized) {
-        //     GymLogger.warning(
-        //       'UNAUTHORIZED ROLE: $role attempting to access Admin App. Logging out.',
-        //     );
-        //     authBloc.add(const AuthEvent.logout());
-        //     return AppRoutes.login;
-        //   }
-
-        //   if (isAuthRoute || isSplash) {
-        //     GymLogger.info(
-        //       'REDIRECTING authed user from $path to dashboard: ${AppRoutes.adminDashboard}',
-        //     );
-        //     return AppRoutes.adminDashboard;
-        //   }
-
-        //   if (!path.startsWith('/admin') && !isAuthRoute && !isSplash) {
-        //     GymLogger.warning(
-        //       'RBAC DENIED: Path $path is not an admin path. Redirecting to ${AppRoutes.adminDashboard}',
-        //     );
-        //     return AppRoutes.adminDashboard;
-        //   }
-
-        //   GymLogger.info('ACCESS GRANTED to $path');
-        //   return null;
-        // } else if (authState is AuthUnauthenticated) {
-        //   if (!isAuthRoute) {
-        //     GymLogger.info('UNAUTHED ACCESS: Redirecting from $path to login.');
-        //     return AppRoutes.adminDashboard;
-        //   }
-        // }
-        return null;
+            return null;
+          },
+          unauthenticated: (_) {
+            // If unauthenticated and not on an auth route or splash, go to login
+            if (!isAuthRoute && !isSplash) {
+              return AppRoutes.login;
+            }
+            return null;
+          },
+          orElse: () => null,
+        );
       },
       routes: [
         GoRoute(
@@ -104,6 +94,10 @@ class AppRouter {
             final email = state.extra as String? ?? '';
             return OtpScreen(email: email);
           },
+        ),
+        GoRoute(
+          path: AppRoutes.gymSelection,
+          builder: (context, state) => const GymSelectionScreen(),
         ),
 
         // Admin Shell
@@ -135,6 +129,10 @@ class AppRouter {
                 NavigationDestination(
                   icon: Icon(Icons.card_membership_rounded),
                   label: 'Plans',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.manage_accounts_rounded),
+                  label: 'Users',
                 ),
               ],
             );
@@ -250,6 +248,22 @@ class AppRouter {
                 ),
               ],
             ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: AppRoutes.adminUsers,
+                  builder: (context, state) => const UsersManagementScreen(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: AppRoutes.settings,
+                  builder: (context, state) => const SettingsScreen(),
+                ),
+              ],
+            ),
           ],
         ),
       ],
@@ -257,21 +271,29 @@ class AppRouter {
   }
 }
 
-class _AuthRefreshListenable extends ChangeNotifier {
-  _AuthRefreshListenable(AuthBloc authBloc) {
-    _subscription = authBloc.stream.listen((state) {
+class _AppRefreshListenable extends ChangeNotifier {
+  _AppRefreshListenable(AuthBloc authBloc, GymBloc gymBloc) {
+    _authSubscription = authBloc.stream.listen((state) {
       GymLogger.info(
-        'AuthRefreshListenable: Auth state changed to ${state.runtimeType}, notifying router',
+        'AppRefreshListenable: Auth state changed to ${state.runtimeType}, notifying router',
+      );
+      notifyListeners();
+    });
+    _gymSubscription = gymBloc.stream.listen((state) {
+      GymLogger.info(
+        'AppRefreshListenable: Gym state changed to ${state.runtimeType}, notifying router',
       );
       notifyListeners();
     });
   }
 
-  late final StreamSubscription<AuthState> _subscription;
+  late final StreamSubscription<AuthState> _authSubscription;
+  late final StreamSubscription<GymState> _gymSubscription;
 
   @override
   void dispose() {
-    _subscription.cancel();
+    _authSubscription.cancel();
+    _gymSubscription.cancel();
     super.dispose();
   }
 }

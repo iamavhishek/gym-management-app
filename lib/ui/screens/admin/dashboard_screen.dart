@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_bloc.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_state.dart';
 import 'package:gym_management_app/core/blocs/stats/stats_bloc.dart';
 import 'package:gym_management_app/core/blocs/stats/stats_event.dart';
 import 'package:gym_management_app/core/blocs/stats/stats_state.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
+import 'package:gym_management_app/ui/widgets/admin_top_bar.dart';
 import 'package:gym_management_app/ui/widgets/dashboard/daily_checkins_chart.dart';
 import 'package:gym_management_app/ui/widgets/dashboard/live_activity_widget.dart';
 import 'package:gym_management_app/ui/widgets/dashboard/recent_members_table.dart';
-import 'package:gym_management_app/ui/widgets/admin_top_bar.dart';
 import 'package:gym_management_app/ui/widgets/gym_stat_card.dart';
 
 class AdminDashboard extends StatefulWidget {
@@ -24,53 +26,103 @@ class _AdminDashboardState extends State<AdminDashboard> {
   @override
   void initState() {
     super.initState();
-    final state = context.read<StatsBloc>().state;
-    if (state is! StatsDashboardLoaded) {
-      context.read<StatsBloc>().add(const StatsEvent.fetchDashboard());
-    }
+    // Logic moved to BlocListener for GymBloc
+  }
+
+  void _loadDashboard() {
+    context.read<StatsBloc>().add(const StatsEvent.fetchDashboard());
   }
 
   @override
   Widget build(BuildContext context) {
-    // Using dummy data for UI demonstration as requested
-    final dummyStats = {
-      'totalMembers': '1,284',
-      'activeSubs': '1,102',
-      'monthlyRevenue': '42,500',
-      'attendanceRate': '88.2',
-    };
-
-    return Material(
-      color: const Color(0xFFF8FAFC),
-      child: _buildDashboardBody(dummyStats),
+    return BlocConsumer<GymBloc, GymState>(
+      listener: (context, state) {
+        state.maybeWhen(
+          loaded: (availableGyms, selectedGym) {
+            if (selectedGym != null) {
+              _loadDashboard();
+            }
+          },
+          orElse: () {},
+        );
+      },
+      builder: (context, gymState) {
+        return gymState.maybeWhen(
+          loading: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
+          needsSelection: (availableGyms) => const Scaffold(
+            backgroundColor: Color(0xFFF8FAFC),
+            body: Padding(
+              padding: EdgeInsets.all(40),
+              child: Column(
+                children: [
+                  AdminTopBar(),
+                  Spacer(),
+                  Center(
+                    child: Text(
+                      'Please select a gym from the top bar to view data.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Spacer(),
+                ],
+              ),
+            ),
+          ),
+          loaded: (availableGyms, selectedGym) {
+            if (selectedGym == null) {
+              return const Scaffold(
+                body: Center(child: Text('No gym selected.')),
+              );
+            }
+            return Scaffold(
+              backgroundColor: const Color(0xFFF8FAFC),
+              body: BlocBuilder<StatsBloc, StatsState>(
+                builder: (context, statsState) {
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: MediaQuery.of(context).size.width > 900
+                          ? 40
+                          : 20,
+                      vertical: 32,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const AdminTopBar(),
+                        const SizedBox(height: 32),
+                        _buildBreadcrumbs(),
+                        const SizedBox(height: 24),
+                        statsState.maybeWhen(
+                          loading: () => const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(40),
+                              child: CircularProgressIndicator(),
+                            ),
+                          ),
+                          dashboardLoaded: (stats) => _buildStatsGrid(stats),
+                          error: (message) =>
+                              Center(child: Text('Error: $message')),
+                          orElse: () => _buildStatsGrid({}), // Fallback
+                        ),
+                        const SizedBox(height: 32),
+                        _buildMainContentSection(),
+                        const SizedBox(height: 32),
+                        _buildRecentMembersSection(),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+          orElse: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
+        );
+      },
     );
-  }
-
-  Widget _buildDashboardBody(Map<String, dynamic> stats) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: MediaQuery.of(context).size.width > 900 ? 40 : 20,
-        vertical: 32,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildTopBar(),
-          const SizedBox(height: 32),
-          _buildBreadcrumbs(),
-          const SizedBox(height: 24),
-          _buildStatsGrid(stats),
-          const SizedBox(height: 32),
-          _buildMainContentSection(),
-          const SizedBox(height: 32),
-          _buildRecentMembersSection(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTopBar() {
-    return const AdminTopBar();
   }
 
   Widget _buildBreadcrumbs() {
@@ -123,7 +175,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       children: [
         GymStatCard(
           label: 'Total Members',
-          value: '${stats['totalMembers'] ?? '1,284'}',
+          value: '${stats['totalMembers'] ?? '0'}',
           icon: Icons.people_outline_rounded,
           growth: '12%',
           isPositive: true,
@@ -131,7 +183,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ),
         GymStatCard(
           label: 'Active Subs',
-          value: '${stats['activeSubs'] ?? '1,102'}',
+          value: '${stats['activeSubs'] ?? '0'}',
           icon: Icons.verified_user_outlined,
           growth: '5%',
           isPositive: true,
@@ -139,7 +191,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ),
         GymStatCard(
           label: 'Monthly Revenue',
-          value: '\$${stats['monthlyRevenue'] ?? '42,500'}',
+          value: '${stats['monthlyRevenue'] ?? '0'}',
           icon: Icons.account_balance_wallet_outlined,
           growth: '8.4%',
           isPositive: true,
@@ -147,7 +199,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ),
         GymStatCard(
           label: 'Attendance Rate',
-          value: '${stats['attendanceRate'] ?? '88.2'}%',
+          value: '${stats['attendanceRate'] ?? '0'}%',
           icon: Icons.analytics_outlined,
           growth: '2.1%',
           isPositive: false,
@@ -202,7 +254,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     }
 
     return Container(
-      height: 480, // Matched with Live Activity
+      height: 480,
       padding: const EdgeInsets.all(24),
       decoration: AppTheme.premiumDecoration(),
       child: Column(
@@ -323,7 +375,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   Widget _buildLiveActivityCard() {
     return Container(
-      height: 480, // Matched with Chart
+      height: 480,
       padding: const EdgeInsets.all(24),
       decoration: AppTheme.premiumDecoration(),
       child: const SingleChildScrollView(child: LiveActivityWidget()),

@@ -13,9 +13,12 @@ class AppRoutes {
   static const String adminPaymentsRecord = '/admin/payments/record';
   static const String adminReports = '/admin/reports';
   static const String adminPlans = '/admin/plans';
+  static const String adminUsers = '/admin/users';
   static const String adminMembersEditMembership =
       '/admin/members/membership/edit';
 
   // Common routes
   static const String notifications = '/notifications';
+  static const String gymSelection = '/gym-selection';
+  static const String settings = '/settings';
 }

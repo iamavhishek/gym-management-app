@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:gym_management_app/core/blocs/member/member_bloc.dart';
 import 'package:gym_management_app/core/blocs/member/member_event.dart';
 import 'package:gym_management_app/core/blocs/member/member_state.dart';
+import 'package:gym_management_app/core/blocs/user_management/customer/customer_bloc.dart';
+import 'package:gym_management_app/core/models/user_model.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
+import 'package:intl/intl.dart';
 
 class AddMemberScreen extends StatefulWidget {
   final String? memberId;
+  final UserModel? user;
 
-  const AddMemberScreen({super.key, this.memberId});
+  const AddMemberScreen({super.key, this.memberId, this.user});
 
   @override
   State<AddMemberScreen> createState() => _AddMemberScreenState();
@@ -48,9 +51,30 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
     _startDateController.text = DateFormat('MM/dd/yyyy').format(_startDate);
     _expiryDateController.text = DateFormat('MM/dd/yyyy').format(_expiryDate);
 
-    if (widget.memberId != null) {
+    if (widget.user != null) {
+      _firstNameController.text = widget.user!.firstName;
+      _lastNameController.text = widget.user!.lastName;
+      _emailController.text = widget.user!.email;
+      _phoneController.text = widget.user!.phone ?? '';
+      if (widget.user!.dateOfBirth != null) {
+        _dob = DateTime.tryParse(widget.user!.dateOfBirth!);
+        if (_dob != null) {
+          _dobController.text = DateFormat('MM/dd/yyyy').format(_dob!);
+        }
+      }
+    } else if (widget.memberId != null) {
       context.read<MemberBloc>().add(FetchMemberDetails(widget.memberId!));
     }
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -168,31 +192,33 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
               ),
             );
             Navigator.pop(context);
-          } else if (state is MemberError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Error: ${state.message}'),
-                backgroundColor: const Color(0xFFEF4444),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
           }
         },
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 24,
+        child: BlocListener<CustomerBloc, CustomerState>(
+          listener: (context, state) {
+            if (state is CustomerSuccess) {
+              _showSnackBar(state.message, Colors.green);
+              Navigator.pop(context);
+            } else if (state is CustomerError) {
+              _showSnackBar(state.message, Colors.red);
+            }
+          },
+          child: SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 24,
+                    ),
+                    child: _buildForm(),
                   ),
-                  child: _buildForm(),
                 ),
-              ),
-              _buildActionButtons(),
-            ],
+                _buildActionButtons(),
+              ],
+            ),
           ),
         ),
       ),
@@ -629,10 +655,13 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
       'expiryDate': _expiryDate.toIso8601String(),
     };
 
-    if (widget.memberId != null) {
-      context.read<MemberBloc>().add(
-        UpdateMember(id: widget.memberId!, data: data),
+    if (widget.user != null || widget.memberId != null) {
+      final id = widget.user?.id ?? widget.memberId!;
+      context.read<CustomerBloc>().add(
+        UpdateCustomer(userId: id, data: data),
       );
+    } else {
+      context.read<CustomerBloc>().add(CreateCustomer(data: data));
     }
   }
 }

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:gym_management_app/core/blocs/auth/auth_bloc.dart';
+import 'package:gym_management_app/core/blocs/auth/auth_event.dart';
+import 'package:gym_management_app/core/config/routes.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
 
 class ScaffoldWithNavBar extends StatelessWidget {
@@ -92,7 +96,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
               },
             ),
           ),
-          _buildSidebarBottom(),
+          _buildSidebarBottom(context),
         ],
       ),
     );
@@ -144,7 +148,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
     );
   }
 
-  Widget _buildSidebarBottom() {
+  Widget _buildSidebarBottom(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -153,7 +157,16 @@ class ScaffoldWithNavBar extends StatelessWidget {
             label: 'Settings',
             icon: Icons.settings_outlined,
             isSelected: false,
-            onTap: () {},
+            onTap: () => context.push(AppRoutes.settings),
+          ),
+          const SizedBox(height: 8),
+          _SidebarItem(
+            label: 'Logout',
+            icon: Icons.logout_rounded,
+            isSelected: false,
+            onTap: () {
+              context.read<AuthBloc>().add(const AuthEvent.logout());
+            },
           ),
           const SizedBox(height: 16),
         ],

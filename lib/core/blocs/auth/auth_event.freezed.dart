@@ -55,12 +55,11 @@ extension AuthEventPatterns on AuthEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _Started value)?  started,TResult Function( _Register value)?  register,TResult Function( _RequestOtp value)?  requestOtp,TResult Function( _VerifyOtp value)?  verifyOtp,TResult Function( _Logout value)?  logout,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _Started value)?  started,TResult Function( _RequestOtp value)?  requestOtp,TResult Function( _VerifyOtp value)?  verifyOtp,TResult Function( _Logout value)?  logout,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case _Started() when started != null:
-return started(_that);case _Register() when register != null:
-return register(_that);case _RequestOtp() when requestOtp != null:
+return started(_that);case _RequestOtp() when requestOtp != null:
 return requestOtp(_that);case _VerifyOtp() when verifyOtp != null:
 return verifyOtp(_that);case _Logout() when logout != null:
 return logout(_that);case _:
@@ -81,12 +80,11 @@ return logout(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _Started value)  started,required TResult Function( _Register value)  register,required TResult Function( _RequestOtp value)  requestOtp,required TResult Function( _VerifyOtp value)  verifyOtp,required TResult Function( _Logout value)  logout,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _Started value)  started,required TResult Function( _RequestOtp value)  requestOtp,required TResult Function( _VerifyOtp value)  verifyOtp,required TResult Function( _Logout value)  logout,}){
 final _that = this;
 switch (_that) {
 case _Started():
-return started(_that);case _Register():
-return register(_that);case _RequestOtp():
+return started(_that);case _RequestOtp():
 return requestOtp(_that);case _VerifyOtp():
 return verifyOtp(_that);case _Logout():
 return logout(_that);case _:
@@ -106,12 +104,11 @@ return logout(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _Started value)?  started,TResult? Function( _Register value)?  register,TResult? Function( _RequestOtp value)?  requestOtp,TResult? Function( _VerifyOtp value)?  verifyOtp,TResult? Function( _Logout value)?  logout,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _Started value)?  started,TResult? Function( _RequestOtp value)?  requestOtp,TResult? Function( _VerifyOtp value)?  verifyOtp,TResult? Function( _Logout value)?  logout,}){
 final _that = this;
 switch (_that) {
 case _Started() when started != null:
-return started(_that);case _Register() when register != null:
-return register(_that);case _RequestOtp() when requestOtp != null:
+return started(_that);case _RequestOtp() when requestOtp != null:
 return requestOtp(_that);case _VerifyOtp() when verifyOtp != null:
 return verifyOtp(_that);case _Logout() when logout != null:
 return logout(_that);case _:
@@ -131,11 +128,10 @@ return logout(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  started,TResult Function( String email,  String password,  String firstName,  String lastName)?  register,TResult Function( String email)?  requestOtp,TResult Function( String email,  String otp)?  verifyOtp,TResult Function()?  logout,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  started,TResult Function( String email)?  requestOtp,TResult Function( String email,  String otp)?  verifyOtp,TResult Function()?  logout,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Started() when started != null:
-return started();case _Register() when register != null:
-return register(_that.email,_that.password,_that.firstName,_that.lastName);case _RequestOtp() when requestOtp != null:
+return started();case _RequestOtp() when requestOtp != null:
 return requestOtp(_that.email);case _VerifyOtp() when verifyOtp != null:
 return verifyOtp(_that.email,_that.otp);case _Logout() when logout != null:
 return logout();case _:
@@ -156,11 +152,10 @@ return logout();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  started,required TResult Function( String email,  String password,  String firstName,  String lastName)  register,required TResult Function( String email)  requestOtp,required TResult Function( String email,  String otp)  verifyOtp,required TResult Function()  logout,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  started,required TResult Function( String email)  requestOtp,required TResult Function( String email,  String otp)  verifyOtp,required TResult Function()  logout,}) {final _that = this;
 switch (_that) {
 case _Started():
-return started();case _Register():
-return register(_that.email,_that.password,_that.firstName,_that.lastName);case _RequestOtp():
+return started();case _RequestOtp():
 return requestOtp(_that.email);case _VerifyOtp():
 return verifyOtp(_that.email,_that.otp);case _Logout():
 return logout();case _:
@@ -180,11 +175,10 @@ return logout();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  started,TResult? Function( String email,  String password,  String firstName,  String lastName)?  register,TResult? Function( String email)?  requestOtp,TResult? Function( String email,  String otp)?  verifyOtp,TResult? Function()?  logout,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  started,TResult? Function( String email)?  requestOtp,TResult? Function( String email,  String otp)?  verifyOtp,TResult? Function()?  logout,}) {final _that = this;
 switch (_that) {
 case _Started() when started != null:
-return started();case _Register() when register != null:
-return register(_that.email,_that.password,_that.firstName,_that.lastName);case _RequestOtp() when requestOtp != null:
+return started();case _RequestOtp() when requestOtp != null:
 return requestOtp(_that.email);case _VerifyOtp() when verifyOtp != null:
 return verifyOtp(_that.email,_that.otp);case _Logout() when logout != null:
 return logout();case _:
@@ -226,78 +220,6 @@ String toString() {
 
 
 
-
-/// @nodoc
-
-
-class _Register implements AuthEvent {
-  const _Register({required this.email, required this.password, required this.firstName, required this.lastName});
-  
-
- final  String email;
- final  String password;
- final  String firstName;
- final  String lastName;
-
-/// Create a copy of AuthEvent
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$RegisterCopyWith<_Register> get copyWith => __$RegisterCopyWithImpl<_Register>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Register&&(identical(other.email, email) || other.email == email)&&(identical(other.password, password) || other.password == password)&&(identical(other.firstName, firstName) || other.firstName == firstName)&&(identical(other.lastName, lastName) || other.lastName == lastName));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,email,password,firstName,lastName);
-
-@override
-String toString() {
-  return 'AuthEvent.register(email: $email, password: $password, firstName: $firstName, lastName: $lastName)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$RegisterCopyWith<$Res> implements $AuthEventCopyWith<$Res> {
-  factory _$RegisterCopyWith(_Register value, $Res Function(_Register) _then) = __$RegisterCopyWithImpl;
-@useResult
-$Res call({
- String email, String password, String firstName, String lastName
-});
-
-
-
-
-}
-/// @nodoc
-class __$RegisterCopyWithImpl<$Res>
-    implements _$RegisterCopyWith<$Res> {
-  __$RegisterCopyWithImpl(this._self, this._then);
-
-  final _Register _self;
-  final $Res Function(_Register) _then;
-
-/// Create a copy of AuthEvent
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? email = null,Object? password = null,Object? firstName = null,Object? lastName = null,}) {
-  return _then(_Register(
-email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
-as String,password: null == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
-as String,firstName: null == firstName ? _self.firstName : firstName // ignore: cast_nullable_to_non_nullable
-as String,lastName: null == lastName ? _self.lastName : lastName // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-
-}
 
 /// @nodoc
 

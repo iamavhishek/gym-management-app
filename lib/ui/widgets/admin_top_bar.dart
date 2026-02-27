@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:gym_management_app/core/blocs/auth/auth_bloc.dart';
+import 'package:gym_management_app/core/blocs/auth/auth_event.dart';
+import 'package:gym_management_app/core/config/routes.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
+import 'package:gym_management_app/ui/widgets/gym_selector.dart';
 
 class AdminTopBar extends StatelessWidget {
   final String searchHint;
@@ -79,6 +85,8 @@ class AdminTopBar extends StatelessWidget {
               : const SizedBox.shrink(),
         ),
         const SizedBox(width: 16),
+        const GymSelector(),
+        const SizedBox(width: 16),
         _buildIconAction(
           Icons.notifications_none_rounded,
           onTap: onNotificationTap,
@@ -132,52 +140,137 @@ class AdminTopBar extends StatelessWidget {
     required VoidCallback? onTap,
   }) {
     final isWide = MediaQuery.of(context).size.width > 600;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Row(
-        children: [
-          if (isWide)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Alex Rivera',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: AppTheme.primaryDark,
+    return PopupMenuButton<String>(
+      offset: const Offset(0, 50),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 10,
+      shadowColor: AppTheme.primaryDark.withOpacity(0.2),
+      onSelected: (value) {
+        if (value == 'logout') {
+          context.read<AuthBloc>().add(const AuthEvent.logout());
+        } else if (value == 'profile' && onTap != null) {
+          onTap();
+        } else if (value == 'settings') {
+          context.push(AppRoutes.settings);
+        } else if (value == 'switch_gym') {
+          context.push(AppRoutes.gymSelection);
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'profile',
+          child: _buildPopupItem(
+            icon: Icons.person_outline_rounded,
+            label: 'My Profile',
+            color: AppTheme.primaryBlue,
+          ),
+        ),
+        PopupMenuItem(
+          value: 'settings',
+          child: _buildPopupItem(
+            icon: Icons.settings_outlined,
+            label: 'Settings',
+            color: AppTheme.primaryDark,
+          ),
+        ),
+        PopupMenuItem(
+          value: 'switch_gym',
+          child: _buildPopupItem(
+            icon: Icons.swap_horiz_rounded,
+            label: 'Switch Gym',
+            color: Colors.orange,
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'logout',
+          child: _buildPopupItem(
+            icon: Icons.logout_rounded,
+            label: 'Logout',
+            color: Colors.red,
+          ),
+        ),
+      ],
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Row(
+          children: [
+            if (isWide)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Alex Rivera',
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: AppTheme.primaryDark,
+                    ),
                   ),
-                ),
-                Text(
-                  'ADMIN MANAGER',
-                  style: GoogleFonts.inter(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.textSecondary,
-                    letterSpacing: 0.5,
+                  Text(
+                    'ADMIN MANAGER',
+                    style: GoogleFonts.inter(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      color: AppTheme.textSecondary,
+                      letterSpacing: 0.5,
+                    ),
                   ),
+                ],
+              ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppTheme.primaryBlue.withOpacity(0.1),
                 ),
-              ],
-            ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.primaryBlue.withOpacity(0.1)),
-            ),
-            child: const CircleAvatar(
-              radius: 18,
-              backgroundColor: Color(0xFFE2E8F0),
-              backgroundImage: NetworkImage(
-                'https://i.pravatar.cc/150?u=alex_rivera',
+              ),
+              child: const CircleAvatar(
+                radius: 18,
+                backgroundColor: Color(0xFFE2E8F0),
+                backgroundImage: NetworkImage(
+                  'https://i.pravatar.cc/150?u=alex_rivera',
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildPopupItem({
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: color,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: color == Colors.red ? Colors.red : AppTheme.primaryDark,
+          ),
+        ),
+      ],
     );
   }
 }

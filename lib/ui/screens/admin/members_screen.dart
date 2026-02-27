@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_bloc.dart';
+import 'package:gym_management_app/core/blocs/gym/gym_state.dart';
+import 'package:gym_management_app/core/blocs/member/member_bloc.dart';
+import 'package:gym_management_app/core/blocs/member/member_event.dart';
+import 'package:gym_management_app/core/blocs/member/member_state.dart';
 import 'package:gym_management_app/core/config/routes.dart';
+import 'package:gym_management_app/core/models/member_model.dart';
 import 'package:gym_management_app/ui/config/theme.dart';
 import 'package:gym_management_app/ui/widgets/admin_top_bar.dart';
 import 'package:gym_management_app/ui/widgets/gym_stat_card.dart';
@@ -17,129 +24,115 @@ class _MembersScreenState extends State<MembersScreen> {
   // Filters State
   String _searchQuery = '';
   String _filterPlan = 'All';
-  String _filterGender = 'All';
   String _filterStatus = 'All';
+  String _filterGender = 'All';
   String _filterPayment = 'All';
-  bool?
-  _filterCheckedIn; // null = All, true = Checked In, false = Not Checked In
+  bool? _filterCheckedIn;
   DateTimeRange? _joinedDateRange;
   DateTimeRange? _expiryDateRange;
 
-  // Dummy Data for demonstration
-  final List<Map<String, dynamic>> _dummyMembers = [
-    {
-      'id': '1',
-      'name': 'Jane Doe',
-      'initials': 'JD',
-      'idNumber': 'MEM-2026-001',
-      'plan': 'Premium Annual',
-      'joinedDate': DateTime(2026, 1, 15),
-      'expiryDate': DateTime(2027, 1, 15),
-      'status': 'Active',
-      'gender': 'Female',
-      'payment': 'Paid',
-      'checkedIn': true,
-      'phone': '9876543210',
-    },
-    {
-      'id': '2',
-      'name': 'Steve Miller',
-      'initials': 'SM',
-      'idNumber': 'MEM-2026-002',
-      'plan': 'Standard Monthly',
-      'joinedDate': DateTime(2026, 2, 10),
-      'expiryDate': DateTime(2026, 3, 10),
-      'status': 'Active',
-      'gender': 'Male',
-      'payment': 'Paid',
-      'checkedIn': false,
-      'phone': '9812345678',
-    },
-    {
-      'id': '3',
-      'name': 'Riley Brown',
-      'initials': 'RB',
-      'idNumber': 'MEM-2026-003',
-      'plan': 'Basic Monthly',
-      'joinedDate': DateTime(2026, 2, 5),
-      'expiryDate': DateTime(2026, 2, 20),
-      'status': 'Expired',
-      'gender': 'Male',
-      'payment': 'Pending',
-      'checkedIn': false,
-      'phone': '9845678901',
-    },
-    {
-      'id': '4',
-      'name': 'Alice Cooper',
-      'initials': 'AC',
-      'idNumber': 'MEM-2026-004',
-      'plan': 'Gold Lifetime',
-      'joinedDate': DateTime(2025, 12),
-      'expiryDate': DateTime(2035, 12),
-      'status': 'Active',
-      'gender': 'Female',
-      'payment': 'Paid',
-      'checkedIn': true,
-      'phone': '9823456789',
-    },
-    {
-      'id': '5',
-      'name': 'Bob Wilson',
-      'initials': 'BW',
-      'idNumber': 'MEM-2026-005',
-      'plan': 'Standard Monthly',
-      'joinedDate': DateTime(2026, 1, 20),
-      'expiryDate': DateTime(2026, 1, 30),
-      'status': 'Expired',
-      'gender': 'Male',
-      'payment': 'Paid',
-      'checkedIn': false,
-      'phone': '9819876543',
-    },
-  ];
-
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFF8FAFC),
-      child: _buildBody(),
-    );
-  }
-
-  Widget _buildBody() {
-    final filteredMembers = _getFilteredMembers();
     final hPadding = MediaQuery.of(context).size.width > 900 ? 40.0 : 20.0;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: hPadding),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AdminTopBar(
-                  showSearch: false,
-                  title: 'Members Management',
-                ),
-                const SizedBox(height: 32),
-                _buildBreadcrumbs(),
-                const SizedBox(height: 24),
-                _buildHeader(),
-                const SizedBox(height: 32),
-                _buildMemberStats(filteredMembers),
-                const SizedBox(height: 32),
-                _buildFilterBar(),
-              ],
+    return BlocConsumer<GymBloc, GymState>(
+      listener: (context, state) {
+        state.whenOrNull(
+          loaded: (availableGyms, selectedGym) {
+            if (selectedGym != null) {
+              context.read<MemberBloc>().add(const FetchMembers());
+            }
+          },
+        );
+      },
+      builder: (context, gymState) {
+        return gymState.maybeWhen(
+          loading: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
+          needsSelection: (availableGyms) => const Scaffold(
+            backgroundColor: Color(0xFFF8FAFC),
+            body: Padding(
+              padding: EdgeInsets.all(40),
+              child: Column(
+                children: [
+                  AdminTopBar(),
+                  Spacer(),
+                  Center(
+                    child: Text(
+                      'Please select a gym from the top bar to view members.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Spacer(),
+                ],
+              ),
             ),
           ),
-          SizedBox(height: hPadding),
-          _buildManagementSection(filteredMembers),
-        ],
-      ),
+          loaded: (availableGyms, selectedGym) {
+            if (selectedGym == null) {
+              return const Scaffold(
+                body: Center(child: Text('No gym selected.')),
+              );
+            }
+            return Scaffold(
+              backgroundColor: const Color(0xFFF8FAFC),
+              body: BlocBuilder<MemberBloc, MemberState>(
+                builder: (context, memberState) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: hPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const AdminTopBar(
+                                showSearch: false,
+                                title: 'Members Management',
+                              ),
+                              const SizedBox(height: 32),
+                              _buildBreadcrumbs(),
+                              const SizedBox(height: 24),
+                              _buildHeader(),
+                              const SizedBox(height: 32),
+                              if (memberState is MemberLoaded)
+                                _buildMemberStats(memberState.members)
+                              else
+                                _buildMemberStats([]),
+                              const SizedBox(height: 32),
+                              _buildFilterBar(),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: hPadding),
+                        if (memberState is MemberLoading)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(40),
+                              child: CircularProgressIndicator(),
+                            ),
+                          )
+                        else if (memberState is MemberLoaded)
+                          _buildManagementSection(memberState.members)
+                        else if (memberState is MemberError)
+                          Center(child: Text('Error: ${memberState.message}'))
+                        else
+                          _buildManagementSection([]),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+          orElse: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
+        );
+      },
     );
   }
 
@@ -217,12 +210,24 @@ class _MembersScreenState extends State<MembersScreen> {
     );
   }
 
-  Widget _buildMemberStats(List<Map<String, dynamic>> members) {
-    final activeCount = members.where((m) => m['status'] == 'Active').length;
-    final checkedInCount = members.where((m) => m['checkedIn'] == true).length;
-    final pendingPayment = members
-        .where((m) => m['payment'] == 'Pending')
+  Widget _buildMemberStats(List<MemberModel> members) {
+    final activeCount = members
+        .where((m) => m.status?.toLowerCase() == 'active')
         .length;
+    final expiredCount = members
+        .where((m) => m.status?.toLowerCase() == 'expired')
+        .length;
+
+    final now = DateTime.now();
+    final newThisMonth = members.where((m) {
+      if (m.joinedDate == null) return false;
+      try {
+        final date = DateTime.parse(m.joinedDate!);
+        return date.month == now.month && date.year == now.year;
+      } catch (_) {
+        return false;
+      }
+    }).length;
 
     return GridView.count(
       crossAxisCount: MediaQuery.of(context).size.width > 1200
@@ -235,28 +240,28 @@ class _MembersScreenState extends State<MembersScreen> {
       childAspectRatio: 2.5,
       children: [
         GymStatCard(
-          label: 'Total Filtered',
+          label: 'Total Members',
           value: members.length.toString(),
           icon: Icons.people_rounded,
           color: AppTheme.primaryBlue,
         ),
         GymStatCard(
-          label: 'Currently Active',
+          label: 'Active',
           value: activeCount.toString(),
           icon: Icons.check_circle_rounded,
           color: const Color(0xFF10B981),
         ),
         GymStatCard(
-          label: 'Present Today',
-          value: checkedInCount.toString(),
-          icon: Icons.login_rounded,
-          color: AppTheme.primaryBlue,
+          label: 'Expired',
+          value: expiredCount.toString(),
+          icon: Icons.warning_rounded,
+          color: const Color(0xFFEF4444),
         ),
         GymStatCard(
-          label: 'Pending Dues',
-          value: pendingPayment.toString(),
-          icon: Icons.account_balance_wallet_rounded,
-          color: const Color(0xFFEF4444),
+          label: 'New This Month',
+          value: newThisMonth.toString(),
+          icon: Icons.person_add_rounded,
+          color: const Color(0xFFF59E0B),
         ),
       ],
     );
@@ -312,15 +317,15 @@ class _MembersScreenState extends State<MembersScreen> {
                     'Plan: $_filterPlan',
                     () => setState(() => _filterPlan = 'All'),
                   ),
-                if (_filterGender != 'All')
-                  _buildFilterChip(
-                    'Gender: $_filterGender',
-                    () => setState(() => _filterGender = 'All'),
-                  ),
                 if (_filterStatus != 'All')
                   _buildFilterChip(
                     'Status: $_filterStatus',
                     () => setState(() => _filterStatus = 'All'),
+                  ),
+                if (_filterGender != 'All')
+                  _buildFilterChip(
+                    'Gender: $_filterGender',
+                    () => setState(() => _filterGender = 'All'),
                   ),
                 if (_filterPayment != 'All')
                   _buildFilterChip(
@@ -329,17 +334,17 @@ class _MembersScreenState extends State<MembersScreen> {
                   ),
                 if (_filterCheckedIn != null)
                   _buildFilterChip(
-                    _filterCheckedIn! ? 'Checked In' : 'Not Checked In',
+                    _filterCheckedIn! ? 'Checked In' : 'Checked Out',
                     () => setState(() => _filterCheckedIn = null),
                   ),
                 if (_joinedDateRange != null)
                   _buildFilterChip(
-                    'Joined: Range Set',
+                    'Joined: ${_formatDate(_joinedDateRange!.start)}',
                     () => setState(() => _joinedDateRange = null),
                   ),
                 if (_expiryDateRange != null)
                   _buildFilterChip(
-                    'Expiry: Range Set',
+                    'Expiry: ${_formatDate(_expiryDateRange!.start)}',
                     () => setState(() => _expiryDateRange = null),
                   ),
               ],
@@ -406,8 +411,81 @@ class _MembersScreenState extends State<MembersScreen> {
     );
   }
 
-  Widget _buildManagementSection(List<Map<String, dynamic>> members) {
-    if (members.isEmpty) {
+  void _resetFilters() {
+    setState(() {
+      _searchQuery = '';
+      _filterStatus = 'All';
+      _filterPlan = 'All';
+      _filterGender = 'All';
+      _filterPayment = 'All';
+      _filterCheckedIn = null;
+      _joinedDateRange = null;
+      _expiryDateRange = null;
+    });
+  }
+
+  Widget _buildManagementSection(List<MemberModel> members) {
+    // Apply local search and status filters
+    final filtered = members.where((m) {
+      final name = '${m.user?.firstName ?? ''} ${m.user?.lastName ?? ''}'
+          .toLowerCase();
+      final query = _searchQuery.toLowerCase();
+      final matchesQuery =
+          name.contains(query) ||
+          (m.membershipNumber.toLowerCase().contains(query)) ||
+          (m.user?.phone?.contains(query) ?? false);
+
+      final matchesStatus =
+          _filterStatus == 'All' ||
+          m.status?.toLowerCase() == _filterStatus.toLowerCase();
+
+      final matchesPlan =
+          _filterPlan == 'All' ||
+          m.planName?.toLowerCase() == _filterPlan.toLowerCase();
+
+      final matchesGender =
+          _filterGender == 'All' ||
+          m.user?.gender?.toLowerCase() == _filterGender.toLowerCase();
+
+      final matchesPayment =
+          _filterPayment == 'All' ||
+          (_filterPayment == 'Paid' && m.status?.toLowerCase() == 'active') ||
+          (_filterPayment == 'Pending' && m.status?.toLowerCase() != 'active');
+
+      bool matchesJoined = true;
+      if (_joinedDateRange != null && m.joinedDate != null) {
+        try {
+          final date = DateTime.parse(m.joinedDate!);
+          matchesJoined =
+              date.isAfter(
+                _joinedDateRange!.start.subtract(const Duration(days: 1)),
+              ) &&
+              date.isBefore(_joinedDateRange!.end.add(const Duration(days: 1)));
+        } catch (_) {}
+      }
+
+      bool matchesExpiry = true;
+      if (_expiryDateRange != null && m.expiryDate != null) {
+        try {
+          final date = DateTime.parse(m.expiryDate!);
+          matchesExpiry =
+              date.isAfter(
+                _expiryDateRange!.start.subtract(const Duration(days: 1)),
+              ) &&
+              date.isBefore(_expiryDateRange!.end.add(const Duration(days: 1)));
+        } catch (_) {}
+      }
+
+      return matchesQuery &&
+          matchesStatus &&
+          matchesPlan &&
+          matchesGender &&
+          matchesPayment &&
+          matchesJoined &&
+          matchesExpiry;
+    }).toList();
+
+    if (filtered.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 60),
@@ -455,7 +533,7 @@ class _MembersScreenState extends State<MembersScreen> {
                   ),
                 ),
                 Text(
-                  'Showing ${members.length} members',
+                  'Showing ${filtered.length} members',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppTheme.textSecondary,
@@ -525,7 +603,7 @@ class _MembersScreenState extends State<MembersScreen> {
                           ],
                         ),
                       ),
-                      ...members.map((m) => _buildMemberTableRow(m)),
+                      ...filtered.map((m) => _buildMemberTableRow(m)),
                     ],
                   ),
                 ),
@@ -549,14 +627,19 @@ class _MembersScreenState extends State<MembersScreen> {
     );
   }
 
-  Widget _buildMemberTableRow(Map<String, dynamic> m) {
-    final statusColor = (m['status'] == 'Active')
+  Widget _buildMemberTableRow(MemberModel m) {
+    final status = m.status?.toLowerCase() ?? 'inactive';
+    final statusColor = (status == 'active')
         ? const Color(0xFF10B981)
-        : (m['status'] == 'Expired'
+        : (status == 'expired'
               ? const Color(0xFFEF4444)
               : const Color(0xFFF59E0B));
 
-    final paymentStatus = m['payment'].toString().toUpperCase();
+    final firstName = m.user?.firstName ?? '';
+    final lastName = m.user?.lastName ?? 'User';
+    final initials =
+        (firstName.isNotEmpty ? firstName[0] : '') +
+        (lastName.isNotEmpty ? lastName[0] : '');
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 40),
@@ -576,7 +659,7 @@ class _MembersScreenState extends State<MembersScreen> {
                   radius: 18,
                   backgroundColor: const Color(0xFFE2E8F0),
                   child: Text(
-                    m['initials'].toString(),
+                    initials,
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -589,7 +672,7 @@ class _MembersScreenState extends State<MembersScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      m['name'].toString(),
+                      '${m.user?.firstName ?? ''} ${m.user?.lastName ?? ''}',
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -597,7 +680,7 @@ class _MembersScreenState extends State<MembersScreen> {
                       ),
                     ),
                     Text(
-                      m['phone'].toString(),
+                      m.user?.phone ?? 'N/A',
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: AppTheme.textSecondary,
@@ -616,7 +699,7 @@ class _MembersScreenState extends State<MembersScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  m['plan'].toString(),
+                  m.planName ?? 'No Plan',
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     color: AppTheme.textSecondary,
@@ -624,7 +707,7 @@ class _MembersScreenState extends State<MembersScreen> {
                   ),
                 ),
                 Text(
-                  m['idNumber'].toString(),
+                  m.membershipNumber,
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     color: AppTheme.textSecondary.withOpacity(0.7),
@@ -637,7 +720,7 @@ class _MembersScreenState extends State<MembersScreen> {
           Expanded(
             flex: 2,
             child: Text(
-              m['gender'].toString(),
+              m.user?.gender ?? 'N/A',
               style: GoogleFonts.inter(
                 fontSize: 13,
                 color: AppTheme.textSecondary,
@@ -652,7 +735,7 @@ class _MembersScreenState extends State<MembersScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Joined: ${_formatDate(m['joinedDate'] as DateTime)}',
+                  'Joined: ${_formatStringDate(m.joinedDate)}',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: AppTheme.textSecondary,
@@ -660,7 +743,7 @@ class _MembersScreenState extends State<MembersScreen> {
                   ),
                 ),
                 Text(
-                  'Expiry: ${_formatDate(m['expiryDate'] as DateTime)}',
+                  'Expiry: ${_formatStringDate(m.expiryDate)}',
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -684,10 +767,10 @@ class _MembersScreenState extends State<MembersScreen> {
                   ),
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
-                    widthFactor: paymentStatus == 'PAID' ? 1.0 : 0.4,
+                    widthFactor: status == 'active' ? 1.0 : 0.4,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: paymentStatus == 'PAID'
+                        color: status == 'active'
                             ? const Color(0xFF10B981)
                             : AppTheme.primaryBlue,
                         borderRadius: BorderRadius.circular(3),
@@ -713,7 +796,7 @@ class _MembersScreenState extends State<MembersScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    m['status'].toString().toUpperCase(),
+                    status.toUpperCase(),
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
@@ -725,14 +808,13 @@ class _MembersScreenState extends State<MembersScreen> {
               ],
             ),
           ),
-          // Entry
           Expanded(
             child: Icon(
-              m['checkedIn'] == true
+              m.status?.toLowerCase() == 'active'
                   ? Icons.login_rounded
                   : Icons.logout_rounded,
               size: 18,
-              color: m['checkedIn'] == true
+              color: m.status?.toLowerCase() == 'active'
                   ? const Color(0xFF10B981)
                   : AppTheme.textSecondary.withOpacity(0.5),
             ),
@@ -745,7 +827,7 @@ class _MembersScreenState extends State<MembersScreen> {
                 _buildTableActionButton(Icons.visibility_outlined, () {}),
                 const SizedBox(width: 8),
                 _buildTableActionButton(Icons.edit_outlined, () {
-                  context.push('${AppRoutes.adminMembers}/${m['id']}/edit');
+                  context.push('${AppRoutes.adminMembers}/${m.id}/edit');
                 }),
               ],
             ),
@@ -1121,79 +1203,28 @@ class _MembersScreenState extends State<MembersScreen> {
     );
   }
 
-  // Logic Helpers
-  List<Map<String, dynamic>> _getFilteredMembers() {
-    return List<Map<String, dynamic>>.from(_dummyMembers).where((m) {
-      final name = m['name']?.toString().toLowerCase() ?? '';
-      final idNumber = m['idNumber']?.toString().toLowerCase() ?? '';
-      final search = _searchQuery.toLowerCase();
-
-      final matchesSearch = name.contains(search) || idNumber.contains(search);
-      final matchesPlan = _filterPlan == 'All' || m['plan'] == _filterPlan;
-      final matchesGender =
-          _filterGender == 'All' || m['gender'] == _filterGender;
-      final matchesStatus =
-          _filterStatus == 'All' || m['status'] == _filterStatus;
-      final matchesPayment =
-          _filterPayment == 'All' || m['payment'] == _filterPayment;
-      final matchesChecked =
-          _filterCheckedIn == null || m['checkedIn'] == _filterCheckedIn;
-
-      bool matchesJoined = true;
-      if (_joinedDateRange != null) {
-        final date = m['joinedDate'] as DateTime;
-        matchesJoined =
-            date.isAfter(
-              _joinedDateRange!.start.subtract(const Duration(days: 1)),
-            ) &&
-            date.isBefore(_joinedDateRange!.end.add(const Duration(days: 1)));
-      }
-
-      bool matchesExpiry = true;
-      if (_expiryDateRange != null) {
-        final date = m['expiryDate'] as DateTime;
-        matchesExpiry =
-            date.isAfter(
-              _expiryDateRange!.start.subtract(const Duration(days: 1)),
-            ) &&
-            date.isBefore(_expiryDateRange!.end.add(const Duration(days: 1)));
-      }
-
-      return matchesSearch &&
-          matchesPlan &&
-          matchesGender &&
-          matchesStatus &&
-          matchesPayment &&
-          matchesChecked &&
-          matchesJoined &&
-          matchesExpiry;
-    }).toList();
-  }
-
   bool _hasActiveFilters() {
     return _filterPlan != 'All' ||
-        _filterGender != 'All' ||
         _filterStatus != 'All' ||
+        _filterGender != 'All' ||
         _filterPayment != 'All' ||
         _filterCheckedIn != null ||
         _joinedDateRange != null ||
         _expiryDateRange != null;
   }
 
-  void _resetFilters() {
-    setState(() {
-      _filterPlan = 'All';
-      _filterGender = 'All';
-      _filterStatus = 'All';
-      _filterPayment = 'All';
-      _filterCheckedIn = null;
-      _joinedDateRange = null;
-      _expiryDateRange = null;
-    });
-  }
-
   String _formatDate(DateTime date) {
     return '${date.day} ${_getMonthName(date.month)} ${date.year}';
+  }
+
+  String _formatStringDate(String? dateStr) {
+    if (dateStr == null) return 'N/A';
+    try {
+      final date = DateTime.parse(dateStr);
+      return _formatDate(date);
+    } catch (_) {
+      return dateStr;
+    }
   }
 
   String _getMonthName(int month) {
